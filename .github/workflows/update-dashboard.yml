@@ -76,6 +76,14 @@ jobs:
           QUEUE_PASSWORD: ${{ secrets.QUEUE_PASSWORD }}
         run: node tools/encrypt_queue.mjs "${{ runner.temp }}/sldp_raw/queue.json" docs/data/queue.enc.json
 
+      - uses: actions/setup-node@v4
+        if: steps.token.outputs.live != 'true'
+        with:
+          node-version: 20
+
+      - name: Build the weekly summary page
+        run: node tools/weekly_summary.mjs docs/data/dashboard.json docs/data/summary.html
+
       - name: Make sure no plain patient data is published
         run: |
           if grep -rlE 'GA-[0-9A-F]{8}' docs/ --include='*.json' | grep -v 'queue.enc.json'; then

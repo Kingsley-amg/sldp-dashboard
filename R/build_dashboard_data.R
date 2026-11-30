@@ -36,6 +36,17 @@ facilities <- fac_map |> transmute(code = facility, label = facility_lbl, distri
                                    target_total, target_month) |>
   bind_rows(tibble(code = "unknown", label = "Facility not recorded", district = "Unknown", cem_site = FALSE, target_total = NA_real_, target_month = NA_real_))
 
+# Map positions (config/facility_coords.csv). Facilities that share a town-level point are spread on a small
+# ring (about 800 m) so each marker can be clicked; "precision" says how exact the point is.
+coords_file <- file.path("config", "facility_coords.csv")
+if (file.exists(coords_file)) {
+  fc <- utils::read.csv(coords_file, stringsAsFactors = FALSE) |> group_by(lat, lon) |>
+    mutate(k = row_number() - 1L, m = n(), ang = 2 * pi * k / pmax(m, 1),
+           lat = if_else(m > 1, lat + 0.007 * sin(ang), lat), lon = if_else(m > 1, lon + 0.007 * cos(ang), lon)) |>
+    ungroup() |> transmute(code, lat = round(lat, 5), lon = round(lon, 5), precision)
+  facilities <- facilities |> left_join(fc, by = "code")
+}
+
 # ============================================================================
 # 1. Enrolment, screening and treatment cascade (Form 1)
 # ============================================================================
@@ -70,6 +81,9 @@ enrol_day  <- r |> filter(cem_in) |> count(f, d = format(registration_date), nam
 # ============================================================================
 vs <- visit_status |> mutate(f = known_fac(facility), w = wk(day0))
 fu_cube <- vs |> count(f, w, visit, status, name = "n")
+# Workload: contacts still to do, by facility and due day, for the next 14 days (earlier ones = overdue)
+workload <- vs |> filter(!done, !status %in% c("Completed", "Exited", "No Day 0 date"), !is.na(due), due <= TODAY + 13) |>
+  mutate(d = if_else(due < TODAY, "overdue", format(due))) |> count(f, d, visit, name = "n")
 fu_time <- vs |> filter(done, !is.na(days_late_done)) |>
   count(f, visit, timing = case_when(days_late_done < -1 ~ "Early", days_late_done <= grace ~ "On time", TRUE ~ "Late"), name = "n")
 overdue_age <- vs |> filter(status %in% c("Overdue", "Missed")) |>
@@ -219,7 +233,7 @@ out <- list(
   facilities = cols(facilities),
   reg = cols(reg_cube), not_elig = cols(not_elig), refusal = cols(refusal), dot_reason = cols(dot_reason), not_disp = cols(not_disp), tests = cols(tests), act = cols(act_cube),
   dose_basis = cols(dose_basis), dose_band = cols(dose_band), mgkg_hist = cols(mgkg_hist), enrol_day = cols(enrol_day),
-  fu = cols(fu_cube), fu_time = cols(fu_time), overdue_age = cols(overdue_age), calls = cols(calls), attempts = cols(attempts_needed),
+  fu = cols(fu_cube), workload = cols(workload), fu_time = cols(fu_time), overdue_age = cols(overdue_age), calls = cols(calls), attempts = cols(attempts_needed),
   contacts_week = cols(contacts_week), exits = cols(exits_cube), consent = cols(consent_cube),
   ev = cols(ev_cube), ev_signs = cols(ev_signs), ev_crit = cols(ev_crit), ev_timely = cols(ev_timely), ev_onset = cols(ev_onset), ev_open = cols(ev_open),
   spont = cols(spont), exposure = cols(exposure_cube), safety = cols(safety_cube), hb_hist = cols(hb_hist), hb_grades = cols(hb_grades), symptoms = cols(symptoms),

@@ -67,3 +67,27 @@ QUEUE_PASSWORD=choose-a-password node tools/encrypt_queue.mjs /tmp/sldp_raw/queu
 ```
 
 Site targets and protocol constants (Hb threshold, reporting deadlines, visit windows) are at the top of `R/pipeline.R`.
+
+
+## Weekly e-mail digest
+
+`.github/workflows/weekly-digest.yml` e-mails a summary every Monday at about 07:00 Accra time:
+the whole-pilot report to the programme leads, and a facility report (that facility's figures only)
+to each facility's data-entry staff. The e-mails contain counts only, never names, phone numbers or IDs.
+The same report is published hourly as `docs/data/summary.html` (the "Weekly summary" button).
+
+Set three repository secrets (Settings > Secrets and variables > Actions > New repository secret):
+
+| Secret | Value |
+|---|---|
+| `SMTP_USER` | the Gmail address the e-mails are sent from |
+| `SMTP_APP_PASSWORD` | a Gmail app password for that address (Google Account > Security > 2-Step Verification > App passwords) |
+| `DIGEST_RECIPIENTS` | JSON: `{"pilot": ["lead1@example.com", "lead2@example.com"], "facilities": {"GA0403": ["staff@example.com"]}}` |
+
+Facility codes are listed in `config/facility_coords.csv`. To add facility staff later, edit `DIGEST_RECIPIENTS`.
+Test: Actions > Weekly digest > Run workflow, with your own address in "only_to".
+
+## Facility map
+
+`config/facility_coords.csv` holds each facility's position. `precision` is `facility` (the building), `town` or
+`district` (approximate). Replace a row's `lat`/`lon` and set `precision` to `facility` when exact GPS points are available.

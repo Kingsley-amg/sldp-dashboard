@@ -1,0 +1,44 @@
+# Sends the weekly summary e-mails every Monday at about 07:00 Accra time (GMT).
+# Uses the published dashboard data (aggregates only) and three repository secrets:
+# SMTP_USER, SMTP_APP_PASSWORD and DIGEST_RECIPIENTS (see tools/send_digest.mjs and README).
+# Run it by hand from Actions > Weekly digest > Run workflow; put your own address in
+# "only_to" for a test that sends one e-mail to you alone.
+name: Weekly digest
+
+on:
+  schedule:
+    - cron: "41 6 * * 1"          # Monday 06:41 UTC; GitHub often starts a little late, so it lands near 07:00
+  workflow_dispatch:
+    inputs:
+      only_to:
+        description: "Test: send one report to this address only (leave blank to send to everyone)"
+        required: false
+        default: ""
+      dry_run:
+        description: "Dry run: build the reports and list recipients, send nothing"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install the mailer
+        run: npm install --no-save --no-audit --no-fund nodemailer@6
+      - name: Get the latest published dashboard data
+        run: curl -fsSL "https://kingsley-amg.github.io/sldp-dashboard/data/dashboard.json?ts=$(date +%s)" -o dashboard.json
+      - name: Send the weekly summaries
+        env:
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_APP_PASSWORD: ${{ secrets.SMTP_APP_PASSWORD }}
+          DIGEST_RECIPIENTS: ${{ secrets.DIGEST_RECIPIENTS }}
+          ONLY_TO: ${{ github.event.inputs.only_to }}
+          DRY_RUN: ${{ github.event.inputs.dry_run }}
+        run: node tools/send_digest.mjs dashboard.json

@@ -8,6 +8,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=Source+Serif+4:opsz,wght@8..60,600&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/echarts/5.4.3/echarts.min.js"></script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <style>
 :root{
   color-scheme:light;
@@ -57,7 +59,7 @@ nav button .lock{font-size:11px;opacity:.75;margin-left:4px}
 select,input[type=search],input[type=password]{font:14px "IBM Plex Sans",sans-serif;color:var(--ink);background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:7px 10px;min-width:150px;max-width:100%}
 select{padding-right:30px;appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--ink-2) 50%),linear-gradient(135deg,var(--ink-2) 50%,transparent 50%);background-position:calc(100% - 15px) 52%,calc(100% - 10px) 52%;background-size:5px 5px;background-repeat:no-repeat}
 .btn{font:500 13px "IBM Plex Sans",sans-serif;border:1px solid var(--border);background:var(--surface);color:var(--ink-2);border-radius:8px;padding:8px 12px;cursor:pointer}
-.btn:hover{color:var(--ink)} .btn.primary{background:var(--s1);border-color:var(--s1);color:#fff}
+a.btn{text-decoration:none;display:inline-block} .btn:hover{color:var(--ink)} .btn.primary{background:var(--s1);border-color:var(--s1);color:#fff}
 .scope{font-size:12.5px;color:var(--ink-3);margin-left:auto;align-self:center}
 main{max-width:1400px;margin:0 auto;padding:12px 32px 48px}
 section.tab{display:none} section.tab.on{display:block}
@@ -116,9 +118,23 @@ footer{max-width:1400px;margin:0 auto;padding:0 32px 32px;font-size:12.5px;color
 .qchip[aria-pressed="true"]{border-color:var(--s1);box-shadow:inset 0 0 0 1px var(--s1)}
 .qtable td a{color:var(--s1);text-decoration:none} .qtable td a:hover{text-decoration:underline}
 .private{font-size:12.5px;color:var(--ink-3);margin-top:10px}
+.stale{background:var(--alert);color:var(--ink);font-size:13.5px;text-align:center;padding:9px 32px}
+.info{display:inline-flex;align-items:center;justify-content:center;width:15px;height:15px;border-radius:50%;border:1px solid var(--ink-3);color:var(--ink-3);font-size:10px;font-weight:600;margin-left:6px;cursor:help;vertical-align:1px;font-style:normal}
+.wow td.up{color:var(--good)} .wow td.down{color:var(--critical)} .wow td.flat{color:var(--ink-3)}
+.map{width:100%;height:460px;border-radius:10px;overflow:hidden;background:var(--surface-2)}
+.maplegend{display:flex;flex-wrap:wrap;gap:14px;font-size:12.5px;color:var(--ink-2);margin-top:8px}
+.maplegend i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+.leaflet-popup-content{font-family:IBM Plex Sans,sans-serif;font-size:13px;line-height:1.45}
+.leaflet-popup-content b{font-size:14px}
+.sparks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.sparks .chart{height:220px}
 @media (max-width:1000px){.c3,.c4,.c5{grid-column:span 6}.c6,.c7,.c8{grid-column:span 12}.agrid{grid-template-columns:1fr}}
 @media (max-width:640px){header{padding:20px 16px 0}.filters,main,footer{padding-left:16px;padding-right:16px}.demo{padding:9px 16px}
-  .c3,.c4,.c5,.c6{grid-column:span 12}h1{font-size:24px}.scope{margin-left:0}.kpi .v{font-size:23px}select{min-width:130px}}
+  .c3,.c4,.c5,.c6,.c7,.c8,.c12{grid-column:span 12}h1{font-size:24px}.scope{margin-left:0}.kpi .v{font-size:23px}select{min-width:130px}
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr))!important}.sparks{grid-template-columns:1fr}.map{height:360px}
+  header nav{flex-wrap:nowrap!important;overflow-x:auto;-webkit-overflow-scrolling:touch}header nav button{flex:none}
+  .twrap table td:first-child,.twrap table th:first-child{position:sticky;left:0;background:var(--surface);z-index:1}
+  .chart{height:280px}.filters label{flex:1 1 45%}.filters select{width:100%}}
 @media print{header nav,.filters,.btn{display:none}body{background:#fff}}
 </style>
 </head>
@@ -146,6 +162,7 @@ footer{max-width:1400px;margin:0 auto;padding:0 32px 32px;font-size:12.5px;color
 </header>
 <div class="demo" id="demo" hidden>Demonstration data. These figures come from simulated records and will be replaced automatically by live pilot data after the next scheduled update.</div>
 <div class="demo" id="trainNote" hidden></div>
+<div class="stale" id="staleNote" hidden></div>
 
 <div class="filters" id="filters">
   <label>Period<select id="fPeriod">
@@ -155,6 +172,7 @@ footer{max-width:1400px;margin:0 auto;padding:0 32px 32px;font-size:12.5px;color
   <label>Site type<select id="fSite"><option value="all">All sites</option><option value="cem">CEM sites</option><option value="non">Non-CEM sites</option></select></label>
   <button class="btn" id="fReset">Reset filters</button>
   <button class="btn" id="themeBtn" title="Switch light or dark">Light / dark</button>
+  <a class="btn" id="summaryBtn" href="data/summary.html" target="_blank" rel="noopener" title="One-page summary of the last complete week, for the whole pilot. Print it or save it as a PDF.">Weekly summary</a>
   <span class="scope" id="scope"></span>
 </div>
 
@@ -167,8 +185,12 @@ footer{max-width:1400px;margin:0 auto;padding:0 32px 32px;font-size:12.5px;color
   <div class="grid">
     <div class="card c5"><h3>Needs attention</h3><p class="note">Generated from today's data</p><ul class="alerts" id="alerts"></ul></div>
     <div class="card c7"><h3>CEM enrolment against the protocol target</h3><p class="note">Cumulative participants enrolled in CEM; dashed line: target of 1,500 over 5 months (302 per month)<span class="tag">All dates</span></p><div class="chart" id="chEnrolCum"></div></div>
+    <div class="card c5"><h3>This week compared with last week</h3><p class="note" id="wowNote">Last complete week (Monday to Sunday) against the week before, for the selected sites</p><div class="twrap"><table class="wow" id="tbWow"></table></div></div>
+    <div class="card c7"><h3>Key indicators week by week</h3><p class="note">Weekly values for the selected sites; dashed line: target. Weeks with fewer than 5 patients are shown as hollow points.<span class="tag">All dates</span></p><div class="sparks"><div class="chart" id="chTrCov"></div><div class="chart" id="chTrDot"></div><div class="chart" id="chTrEnr"></div><div class="chart" id="chTrFu"></div></div></div>
     <div class="card c7"><h3>Weekly registrations and treatment</h3><p class="note">Patients registered, given primaquine and enrolled in CEM, by week of registration</p><div class="chart" id="chRegWeek"></div></div>
     <div class="card c5"><h3>Follow-up queue today</h3><p class="note">Scheduled contacts by visit. Names and phone numbers are in the locked Patient queue tab.</p><div class="chart" id="chQueue"></div></div>
+    <div class="card c12"><h3>Facility map</h3><p class="note">Colour: whether the facility is sending data. Size: patients registered. Click a facility for its figures. Hollow markers with a dashed edge are placed at the town or district, not the exact building; send corrected coordinates to update them.<span class="tag">All dates</span></p><div class="map" id="facMap"></div>
+      <div class="maplegend"><span><i style="background:var(--good)"></i>Reporting (data in the last 7 days)</span><span><i style="background:var(--warning)"></i>Quiet (nothing for 7 days or more)</span><span><i style="background:var(--neutral-2)"></i>Never reported</span><span><i style="background:transparent;border:1.5px dashed var(--ink-3)"></i>Approximate location</span><span>Larger circle: more patients registered</span></div></div>
     <div class="card c12"><h3>Facility scorecard</h3><p class="note">Every pilot facility, one row each, to see which sites need a supervision visit. Click a column heading to sort (for example by Last data or DOT). Thresholds are in Methods.</p><div class="twrap" id="tbScore"></div></div>
   </div>
 </section>
@@ -225,6 +247,7 @@ footer{max-width:1400px;margin:0 auto;padding:0 32px 32px;font-size:12.5px;color
     <div class="card c6"><h3>Calls needed to reach the participant</h3><p class="note">Per participant and visit<span class="tag">Period filter does not apply</span></p><div class="chart" id="chAttempts"></div></div>
     <div class="card c6"><h3>Timeliness of completed contacts</h3><p class="note">Completed within the grace window, late or early<span class="tag">Period filter does not apply</span></p><div class="chart" id="chTiming"></div></div>
     <div class="card c6"><h3>How long pending contacts have waited</h3><p class="note">Days past the end of the grace window (overdue and missed)<span class="tag">Period filter does not apply</span></p><div class="chart" id="chOverdue"></div></div>
+    <div class="card c12"><h3>Workload for the next 14 days</h3><p class="note">Contacts each facility still has to make, by the day they fall due (counts only; names are in the Patient queue). "Before today" are contacts already due and not yet done. Use it to plan staff and airtime.<span class="tag">Period filter does not apply</span></p><div class="chart tall" id="chWorkload"></div></div>
     <div class="card c12"><h3>Completion by facility and visit</h3><p class="note">Completed / due (completed, due now, overdue or missed). Exited participants are not counted as due.</p><div class="twrap" id="tbFollow"></div></div>
   </div>
 </section>
@@ -350,8 +373,9 @@ footer{max-width:1400px;margin:0 auto;padding:0 32px 32px;font-size:12.5px;color
 let D = null, charts = {}, Q = null, qFilter = "action";
 const $ = id => document.getElementById(id);
 const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
-const rows = t => { if (!t || !Object.keys(t).length) return []; const k = Object.keys(t), n = t[k[0]].length, out = [];
-  for (let i = 0; i < n; i++) { const o = {}; k.forEach(c => o[c] = t[c][i]); out.push(o); } return out; };
+const rows = t => { if (!t || !Object.keys(t).length) return []; const k = Object.keys(t);
+  if (!Array.isArray(t[k[0]])) { const o = {}; k.forEach(c => o[c] = t[c]); return [o]; }   // a one-row table arrives as plain values
+  const n = t[k[0]].length, out = []; for (let i = 0; i < n; i++) { const o = {}; k.forEach(c => o[c] = t[c][i]); out.push(o); } return out; };
 const sum = (a, k = "n") => a.reduce((s, r) => s + (+r[k] || 0), 0);
 const pct = (n, d) => d > 0 ? Math.round(1000 * n / d) / 10 : null;
 const fmtP = v => v == null ? "–" : v.toFixed(1) + "%";
@@ -397,7 +421,7 @@ function status(v, t) { if (v == null) return ["na", "No data", css("--neutral-2
   if (v >= t[1]) return ["w", "Below target", css("--warning")]; return ["b", "Needs action", css("--critical")]; }
 function kpis(id, items) {
   const box = $(id); box.replaceChildren();
-  items.forEach(it => { const c = el("div", { class: "kpi" }); c.appendChild(el("p", { class: "k" }, it.k)); c.appendChild(el("p", { class: "v" }, it.v));
+  items.forEach(it => { const c = el("div", { class: "kpi" }); const kp = el("p", { class: "k" }, it.k); const ic = infoIcon(it.k); if (ic) kp.appendChild(ic); c.appendChild(kp); c.appendChild(el("p", { class: "v" }, it.v));
     if (it.d) c.appendChild(el("p", { class: "d" }, it.d));
     if (it.t) { const [, lab, col] = status(it.raw, it.t); const s = el("span", { class: "st" }); const dt = el("span", { class: "dot" }); dt.style.background = col; s.append(dt, document.createTextNode(lab)); c.appendChild(s); }
     if (it.alarm != null) { const s = el("span", { class: "st" }); const dt = el("span", { class: "dot" }); dt.style.background = it.alarm ? css("--critical") : css("--good"); s.append(dt, document.createTextNode(it.alarm ? it.alarmText || "Review" : it.okText || "None")); c.appendChild(s); }
@@ -459,6 +483,31 @@ const SC = () => ({ "Completed": css("--good"), "Due now": css("--warning"), "Ov
   "Not yet due": css("--neutral"), "Exited": css("--neutral-2"), "No Day 0 date": css("--s4") });
 const INT = () => ({ "Mild": css("--seq2"), "Moderate": css("--warning"), "Severe": css("--critical"), "Not recorded": css("--neutral") });
 const VIS = [["d0", "Day 0"], ["d3", "Day 3"], ["d7", "Day 7"], ["d14", "Day 14"], ["d28", "Day 28"]];
+/* Indicator definitions shown on hover (the "i" next to a figure) */
+const DEF = {
+  "Patients registered": "Form 1 records for the selected sites and period (training records with first name TEST excluded).",
+  "Primaquine given": "Patients recorded in Form 1 as given single low-dose primaquine, divided by patients who passed the eligibility screen.",
+  "Enrolled in CEM": "Patients given primaquine at a CEM site who were enrolled for cohort event monitoring in Form 1.",
+  "CEM enrolment vs expected": "CEM enrolments so far divided by the number expected by today: each CEM site's monthly target times the months since the pilot started.",
+  "Follow-up completion": "Scheduled CEM contacts completed, divided by contacts that are due (completed, due now, overdue or missed).",
+  "Participants with an AE": "CEM participants with at least one adverse event recorded in Form 2, divided by CEM participants.",
+  "Serious adverse events": "Adverse events recorded as serious in Form 2 (CEM) or Form 3 (patients not in CEM).",
+  "Hb fall of 2 g/dL or more": "Participants whose haemoglobin fell by 2 g/dL or more between Day 0 and Day 3.",
+  "Contacts overdue today": "Scheduled contacts past the end of their grace window and not yet done.",
+  "Critical data issues": "Automatic checks that affect patient safety or break the link between forms.",
+  "Directly observed": "Patients who swallowed the primaquine in front of the officer (DOT), divided by patients given primaquine.",
+  "SLDP coverage (of P. falciparum cases)": "Patients given SLDP divided by patients with confirmed P. falciparum. Target above 80%.",
+  "Serious adverse event rate (CEM participants)": "CEM participants with a serious adverse event divided by CEM participants. Target below 0.5%.",
+  "Pre-screening compliance": "Patients given SLDP who passed the eligibility screen and were Pf positive, divided by all given SLDP. Target 100%.",
+  "DOT compliance": "Doses directly observed divided by patients given SLDP. Target above 95%.",
+  "ADR reporting": "Adverse events reported to the CEM focal person or through Form 3, divided by all adverse events. Target 100%.",
+  "CEM enrolment: Day 0 completed": "CEM participants with a completed Day 0 visit, against the 1,500 target and the number expected by today.",
+  "CEM enrolment: Day 3 FBC done": "CEM participants with a Day 3 full blood count (Hb recorded), against the 1,500 target and the number expected by today.",
+  "Consenting (enrolled for CEM)": "Patients enrolled for CEM in Form 1 who consented at the Day 0 visit, divided by those with a Day 0 consent answer. Target 100%."
+};
+const infoIcon = k => { const t = DEF[k]; if (!t) return null; const i = el("i", { class: "info", title: t, tabindex: "0", "aria-label": t }, "i"); return i; };
+const addDays = (iso, d) => { const t = new Date(iso + "T00:00:00Z"); t.setUTCDate(t.getUTCDate() + d); return t.toISOString().slice(0, 10); };
+const mondayOf = iso => { const t = new Date(iso + "T00:00:00Z"); t.setUTCDate(t.getUTCDate() - (t.getUTCDay() + 6) % 7); return t.toISOString().slice(0, 10); };
 const daysAgo = d => d ? Math.round((new Date(D.meta.today + "T00:00:00Z") - new Date(d + "T00:00:00Z")) / 864e5) : null;
 const QUIET_DAYS = 7;   // a facility that has reported before but sent nothing for this many days is "Quiet"
 const facState = a => !a ? "Never reported" : daysAgo(a.last) >= QUIET_DAYS ? "Quiet" : "Reporting";
@@ -467,7 +516,7 @@ const monthsElapsed = () => { const s = new Date(D.meta.pilot_start + "T00:00:00
 
 /* ---------- OVERVIEW ---------- */
 function renderOverview() {
-  renderPilotTargets();
+  renderPilotTargets(); renderWow(); renderTrends(); renderMap();
   const rg = F("reg"), fu = F("fu", false), ev = F("ev").filter(r => r.src === "cem"), sp = F("ev").filter(r => r.src === "spont"), dq = F("dq", false), qc = F("queue", false), sf = F("safety", false);
   const reg = sum(rg, "registered"), elig = sum(rg, "eligible"), given = sum(rg, "given"), enr = sum(rg, "enrolled");
   const due = fu.filter(r => ["Completed", "Due now", "Overdue", "Missed"].includes(r.status)), done = sum(due.filter(r => r.status === "Completed"));
@@ -539,6 +588,77 @@ function renderOverview() {
     { label: "DOT", num: 1, chip: [95, 85], fmt: fmtP }, { label: "Day 0 form done", num: 1, chip: [95, 80], fmt: fmtP }, { label: "Entered within 1 day", num: 1, chip: [90, 70], fmt: fmtP },
     { label: "Last data (days ago)", num: 1, fmt: v => v == null ? "Never" : v === 0 ? "Today" : String(v) }, { label: "Issues", num: 1 }], data, { sortable: true });
 }
+/* This week vs last week (last complete Monday-Sunday week against the one before) */
+function renderWow() {
+  const w1 = addDays(mondayOf(D.meta.today), -7), w0 = addDays(w1, -7), fs = selectedFacilities();
+  const R = rows(D.reg).filter(r => fs.has(r.f)), CW = rows(D.contacts_week).filter(r => fs.has(r.f)), EV = rows(D.ev).filter(r => fs.has(r.f)), SW = rows(D.subs_week).filter(r => fs.has(r.f));
+  const wk = (a, w, k = "n", f = () => true) => sum(a.filter(r => r.w === w && f(r)), k);
+  const P = (x, n) => n ? 100 * x / n : null;
+  const items = [
+    ["Patients registered", wk(R, w1, "registered"), wk(R, w0, "registered"), "n", 1],
+    ["Primaquine given", wk(R, w1, "given"), wk(R, w0, "given"), "n", 1],
+    ["SLDP coverage (of Pf cases)", P(wk(R, w1, "given"), wk(R, w1, "pf")), P(wk(R, w0, "given"), wk(R, w0, "pf")), "p", 1],
+    ["DOT (dose observed)", P(wk(R, w1, "dot"), wk(R, w1, "given")), P(wk(R, w0, "dot"), wk(R, w0, "given")), "p", 1],
+    ["Enrolled in CEM", wk(R, w1, "enrolled"), wk(R, w0, "enrolled"), "n", 1],
+    ["CEM contacts completed", wk(CW, w1, "n", r => r.done), wk(CW, w0, "n", r => r.done), "n", 1],
+    ["Adverse events recorded", wk(EV, w1), wk(EV, w0), "n", 0],
+    ["Serious adverse events", wk(EV, w1, "n", r => r.serious), wk(EV, w0, "n", r => r.serious), "n", -1],
+    ["Forms submitted", wk(SW, w1), wk(SW, w0), "n", 1]];
+  $("wowNote").textContent = `Week of ${wlab(w1)} to ${wlab(addDays(w1, 6))} against ${wlab(w0)} to ${wlab(addDays(w0, 6))}, for the selected sites. Green is better, red is worse.`;
+  const t = $("tbWow"); t.replaceChildren();
+  const hr = el("tr"); ["Measure", wlab(w1) + " week", wlab(w0) + " week", "Change"].forEach((h, i) => hr.appendChild(el("th", { class: i ? "n" : "" }, h))); const th = el("thead"); th.appendChild(hr); t.appendChild(th);
+  const tb = el("tbody");
+  items.forEach(([k, a, b, ty, good]) => { const tr = el("tr"); const f = v => v == null ? "–" : ty === "p" ? fmtP(v) : fmtN(v);
+    let cls = "flat", txt = "no change";
+    if (a != null && b != null && a !== b) { const d = a - b; txt = (d > 0 ? "▲ " : "▼ ") + (ty === "p" ? Math.abs(d).toFixed(1) + " pts" : fmtN(Math.abs(d))); cls = good === 0 ? "flat" : (d > 0) === (good > 0) ? "up" : "down"; }
+    else if (a == null || b == null) txt = "–";
+    [k, f(a), f(b), txt].forEach((v, i) => tr.appendChild(el("td", { class: (i ? "n " : "") + (i === 3 ? cls : "") }, v))); tb.appendChild(tr); });
+  t.appendChild(tb);
+}
+/* Weekly trend lines with the target */
+function renderTrends() {
+  const fs = selectedFacilities(), R = rows(D.reg).filter(r => fs.has(r.f)), FU = rows(D.fu).filter(r => fs.has(r.f));
+  const ws = uniq(R.map(r => r.w).concat(FU.map(r => r.w)).filter(Boolean)).sort();
+  const line = (name, vals, ns, target, color, pctAxis = true) => {
+    if (!ws.length || vals.every(v => v == null)) return null; const b = base();
+    const data = vals.map((v, i) => ({ value: v == null ? null : +v.toFixed(1), symbol: "circle", symbolSize: 7, itemStyle: ns[i] < 5 ? { color: css("--surface"), borderColor: color, borderWidth: 2 } : { color } }));
+    return { textStyle: b.textStyle, title: { text: name, left: 0, top: 0, textStyle: { fontSize: 13, fontWeight: 600, color: css("--ink") } },
+      grid: Object.assign({}, b.grid, { top: 34 }), tooltip: Object.assign({}, b.tooltip, { trigger: "axis", formatter: p => `${p[0].axisValue}<br>${name}: <b>${p[0].value == null ? "–" : pctAxis ? p[0].value + "%" : p[0].value}</b> (n = ${ns[p[0].dataIndex]})` }),
+      xAxis: ax({ type: "category", data: ws.map(wlab), boundaryGap: false }), yAxis: ax({ type: "value", min: 0, max: pctAxis ? 100 : (target != null ? (v => Math.ceil(Math.max(v.max, target) * 1.1)) : null), axisLabel: { formatter: pctAxis ? "{value}%" : "{value}" } }),
+      series: [{ type: "line", data, connectNulls: true, lineStyle: { width: 2.5, color }, showSymbol: true,
+        markLine: target == null ? undefined : { silent: true, symbol: "none", lineStyle: { type: "dashed", color: css("--ink-3") }, label: { formatter: pctAxis ? `target ${target}%` : `target ${target}`, color: css("--ink-3"), fontSize: 11, position: "insideEndTop" }, data: [{ yAxis: target }] } }] };
+  };
+  const W = (w, k) => sum(R.filter(r => r.w === w), k);
+  draw("chTrCov", line("SLDP coverage", ws.map(w => pct(W(w, "given"), W(w, "pf"))), ws.map(w => W(w, "pf")), 80, css("--s1")));
+  draw("chTrDot", line("DOT (dose observed)", ws.map(w => pct(W(w, "dot"), W(w, "given"))), ws.map(w => W(w, "given")), 95, css("--s3")));
+  const facs = FAC().filter(f => fs.has(f.code) && f.cem_site), perWeek = facs.reduce((a, f) => a + (f.target_month || 0), 0) * 7 / 30.4375;
+  draw("chTrEnr", line("CEM enrolments per week", ws.map(w => W(w, "enrolled")), ws.map(w => W(w, "enrolled") + 5), perWeek ? Math.round(perWeek) : null, css("--s4"), false));
+  const due = w => FU.filter(r => r.w === w && ["Completed", "Due now", "Overdue", "Missed"].includes(r.status));
+  draw("chTrFu", line("Follow-up completed (by Day 0 week)", ws.map(w => pct(sum(due(w).filter(r => r.status === "Completed")), sum(due(w)))), ws.map(w => sum(due(w))), 90, css("--s2")));
+}
+/* Facility map (Leaflet, OpenStreetMap tiles) */
+let facMap = null, facLayer = null;
+function renderMap() {
+  const node = $("facMap"); if (!node) return;
+  if (typeof L === "undefined") { node.replaceChildren(el("div", { class: "empty" }, "The map could not load (no connection to the map library).")); return; }
+  const fs = selectedFacilities(), act = new Map(rows(D.fac_activity).map(r => [r.f, r])), R = rows(D.reg), EN = rows(D.enrol_day), CS = rows(D.consent);
+  const pts = FAC().filter(f => fs.has(f.code) && f.code !== "unknown" && f.lat != null && f.lon != null);
+  if (!facMap) { facMap = L.map(node, { scrollWheelZoom: false });
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 18, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' }).addTo(facMap); }
+  if (facLayer) facLayer.remove(); facLayer = L.featureGroup().addTo(facMap);
+  const colOf = st => st === "Reporting" ? css("--good") : st === "Quiet" ? css("--warning") : css("--neutral-2");
+  pts.forEach(f => { const a = act.get(f.code), st = facState(a), X = R.filter(r => r.f === f.code), reg = sum(X, "registered"), giv = sum(X, "given");
+    const approx = f.precision !== "facility", radius = 7 + Math.min(16, Math.sqrt(reg) * 2.2), c = colOf(st);
+    const m = L.circleMarker([f.lat, f.lon], { radius, color: approx ? css("--ink-2") : c, weight: approx ? 1.5 : 1, dashArray: approx ? "3 3" : null, fillColor: c, fillOpacity: approx ? 0.45 : 0.8 });
+    const C = CS.filter(r => r.f === f.code), d0 = sum(C.filter(r => r.consent !== "No Day 0 form yet"));
+    m.bindPopup(`<b>${f.label}</b><br>${f.district} · ${f.cem_site ? "CEM site" : "Non-CEM site"}<br>Status: <b>${st}</b>${a ? ` · last data ${a.last} (${daysAgo(a.last)} days ago)` : ""}<br>` +
+      `Registered: ${fmtN(reg)} · given SLDP: ${fmtN(giv)}<br>Coverage: ${fmtP(pct(giv, sum(X, "pf")))} · DOT: ${fmtP(pct(sum(X, "dot"), giv))}` +
+      (f.cem_site ? `<br>Enrolled in CEM: ${fmtN(sum(EN.filter(r => r.f === f.code)))} · Day 0 forms done: ${fmtN(d0)} of ${fmtN(sum(C))}` : "") +
+      `<br><span style="color:#777">Location: ${approx ? "approximate (" + f.precision + " level)" : "facility"}</span>`);
+    m.bindTooltip(f.label); m.addTo(facLayer); });
+  if (pts.length) facMap.fitBounds(facLayer.getBounds().pad(0.15), { maxZoom: 13 }); else facMap.setView([5.62, -0.17], 11);
+  setTimeout(() => facMap.invalidateSize(), 50);
+}
 function renderPilotTargets() {
   const rg = F("reg"), sf = F("safety", false), ev = F("ev"), cs = F("consent", false), sel = selectedFacilities();
   const facs = FAC().filter(f => sel.has(f.code) && f.cem_site), tgt = facs.reduce((a, f) => a + (f.target_total || 0), 0);
@@ -567,7 +687,7 @@ function renderPilotTargets() {
   const cls = { "Met": "g", "On track": "g", "Close": "w", "Not met": "b", "Behind": "b", "No data": "na", "Too early": "na" };
   table("tbPilotTargets", [{ label: "Indicator" }, { label: "Target", num: 1 }, { label: "Achieved", num: 1 }, { label: "n / N", num: 1 }, { label: "95% CI", num: 1 },
     { label: "Status", fmt: v => v }, { label: "Notes" }], rows);
-  document.querySelectorAll("#tbPilotTargets tbody tr").forEach((tr, i) => { const td = tr.children[5]; const v = rows[i].Status; td.replaceChildren(el("span", { class: "chip " + cls[v] }, v)); });
+  document.querySelectorAll("#tbPilotTargets tbody tr").forEach((tr, i) => { const ic = infoIcon(rows[i].Indicator); if (ic) tr.children[0].appendChild(ic); const td = tr.children[5]; const v = rows[i].Status; td.replaceChildren(el("span", { class: "chip " + cls[v] }, v)); });
 }
 function enrolCumOpt() {
   const ed = F("enrol_day", false); if (!ed.length) return null; const b = base();
@@ -733,6 +853,19 @@ function renderFollowup() {
   const data = FAC().filter(f => sel.has(f.code) && f.cem_site).map(f => { const U = due.filter(r => r.f === f.code), o = { "Facility": f.label };
     VIS.forEach(([v, l]) => { const d = U.filter(r => r.visit === v); o[l] = pct(sum(d.filter(r => r.status === "Completed")), sum(d)); o[l + "_n"] = `${sum(d.filter(r => r.status === "Completed"))}/${sum(d)}`; });
     o["All contacts"] = pct(sum(U.filter(r => r.status === "Completed")), sum(U)); o["Overdue"] = sum(U.filter(r => r.status === "Overdue")); o["Missed"] = sum(U.filter(r => r.status === "Missed")); return o; });
+  { const wl = F("workload", false), days = ["overdue", ...Array.from({ length: 14 }, (_, i) => addDays(D.meta.today, i))];
+    const fl = FAC().filter(f => wl.some(r => r.f === f.code)).sort((a, b) => sum(wl.filter(r => r.f === b.code)) - sum(wl.filter(r => r.f === a.code)));
+    if (!fl.length) draw("chWorkload", null);
+    else { const data = [], b = base(); let mx = 1;
+      fl.forEach((f, y) => days.forEach((d, x) => { const n = sum(wl.filter(r => r.f === f.code && r.d === d)); if (n) { data.push([x, y, n]); mx = Math.max(mx, n); } }));
+      const lab = d => d === "overdue" ? "Before today" : new Date(d + "T00:00:00Z").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", timeZone: "UTC" });
+      const o = { textStyle: b.textStyle, tooltip: Object.assign({}, b.tooltip, { formatter: p => `${fl[p.value[1]].label}<br>${lab(days[p.value[0]])}: <b>${p.value[2]}</b> contact(s)` }),
+        grid: { left: 30, right: 18, top: 10, bottom: 60, containLabel: true },
+        xAxis: ax({ type: "category", data: days.map(lab), splitArea: { show: false }, axisLabel: { rotate: 40, fontSize: 11 } }), yAxis: ax({ type: "category", data: fl.map(f => f.label), inverse: true }),
+        visualMap: { min: 0, max: mx, show: false, inRange: { color: [css("--seq1"), css("--seq4")] } },
+        series: [{ type: "heatmap", data, label: { show: true, fontSize: 11, color: "#fff" }, itemStyle: { borderColor: css("--surface"), borderWidth: 2, borderRadius: 3 } }] };
+      $("chWorkload").style.height = Math.max(240, 60 + fl.length * 30) + "px"; if (charts.chWorkload) charts.chWorkload.resize();
+      draw("chWorkload", o); } }
   table("tbFollow", [{ label: "Facility" }, ...VIS.map(([, l]) => ({ label: l, num: 1, chip: [90, 75], fmt: (v, r) => v == null ? "–" : `${fmtP(v)} · ${r[l + "_n"]}` })),
     { label: "All contacts", num: 1, chip: [90, 75], fmt: fmtP }, { label: "Overdue", num: 1 }, { label: "Missed", num: 1 }], data, { sortable: true });
 }
@@ -985,6 +1118,8 @@ async function init() {
   const nt = Object.values(m.test_excluded || {}).reduce((s, v) => s + (+v || 0), 0);
   if (!m.is_demo && m.includes_test) { $("trainNote").hidden = false; $("trainNote").textContent = "Training records included. These figures contain TEST practice records; switch them off before the pilot goes live."; }
   else if (!m.is_demo && nt > 0) { $("trainNote").hidden = false; $("trainNote").textContent = `${nt} training (TEST) record${nt > 1 ? "s are" : " is"} excluded from these figures.`; }
+  { let ts = String(m.pulled_at || m.generated_at || "").replace(" GMT", "").replace(" ", "T"); if (ts && !/Z$/.test(ts)) ts += "Z"; const t = Date.parse(ts); const hrs = (Date.now() - t) / 36e5;
+    if (!m.is_demo && isFinite(hrs) && hrs > 3) { $("staleNote").hidden = false; $("staleNote").textContent = `These figures are ${hrs >= 48 ? Math.round(hrs / 24) + " days" : Math.round(hrs) + " hours"} old. The hourly update may have stopped (for example an expired Kobo token); check Actions in the GitHub repository.`; } }
   $("meta").replaceChildren(...[["Data as of", m.pulled_at || m.generated_at], ["Dashboard updated", m.generated_at + " GMT"], ["Pilot start", m.pilot_start + (m.pilot_start_source === "first registration" ? " (first registration)" : "")],
     ["CEM participants", fmtN(m.counts.cohort)], ["Facilities", D.facilities.code.length - 1]].map(([k, v]) => { const s = el("span"); s.append(k + ": "); s.appendChild(el("b", {}, v)); return s; }));
   $("foot").textContent = "SLDP pilot, Greater Accra. Public figures are aggregates; the patient queue is encrypted. Data: KoboToolbox (Forms 1 to 3), refreshed automatically every hour. Developed by Kingsley Amegah.";
