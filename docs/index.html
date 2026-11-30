@@ -118,6 +118,22 @@ footer{max-width:1400px;margin:0 auto;padding:0 32px 32px;font-size:12.5px;color
 .qchip[aria-pressed="true"]{border-color:var(--s1);box-shadow:inset 0 0 0 1px var(--s1)}
 .qtable td a{color:var(--s1);text-decoration:none} .qtable td a:hover{text-decoration:underline}
 .private{font-size:12.5px;color:var(--ink-3);margin-top:10px}
+.pop{position:absolute;z-index:3000;max-width:300px;background:var(--surface);color:var(--ink);border:1px solid var(--border);border-radius:10px;padding:10px 12px;font-size:13px;line-height:1.45;box-shadow:0 8px 24px rgba(0,0,0,.14)}
+.pop b{display:block;margin-bottom:3px;font-size:13px}
+.kpi.click,tr.click{cursor:pointer} .kpi.click:hover{border-color:var(--s1);box-shadow:0 0 0 1px var(--s1) inset}
+tr.click:hover td{background:var(--callout)}
+.kpi .more{font-size:11.5px;color:var(--s1);margin-top:6px;display:block}
+.modal-bg{position:fixed;inset:0;background:rgba(10,20,30,.45);z-index:2000;display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:40px 16px}
+.modal{background:var(--page);border-radius:16px;max-width:1080px;width:100%;padding:22px 26px 26px;box-shadow:0 20px 60px rgba(0,0,0,.25)}
+.modal h3{font-family:"Source Serif 4",serif;font-size:22px;margin:0 0 4px}
+.modal .x{float:right;font-size:22px;line-height:1;border:none;background:none;color:var(--ink-2);cursor:pointer}
+.modal .def{color:var(--ink-2);font-size:14px;margin:0 0 14px}
+.modal .big{font-size:34px;font-weight:600;font-variant-numeric:tabular-nums}
+.modal .grid{margin-top:12px}
+.qform{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin-bottom:12px}
+.qform label{display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:var(--ink-2)}
+.qform input[type=date]{font:14px "IBM Plex Sans",sans-serif;color:var(--ink);background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:6px 8px}
+.qhint{font-size:13px;color:var(--ink-3);margin:0 0 12px}
 .stale{background:var(--alert);color:var(--ink);font-size:13.5px;text-align:center;padding:9px 32px}
 .info{display:inline-flex;align-items:center;justify-content:center;width:15px;height:15px;border-radius:50%;border:1px solid var(--ink-3);color:var(--ink-3);font-size:10px;font-weight:600;margin-left:6px;cursor:help;vertical-align:1px;font-style:normal}
 .wow td.up{color:var(--good)} .wow td.down{color:var(--critical)} .wow td.flat{color:var(--ink-3)}
@@ -155,6 +171,7 @@ footer{max-width:1400px;margin:0 auto;padding:0 32px 32px;font-size:12.5px;color
       <button role="tab" data-tab="spont">Spontaneous reports</button>
       <button role="tab" data-tab="analysis">Statistical analysis</button>
       <button role="tab" data-tab="quality">Data quality</button>
+      <button role="tab" data-tab="query">Query</button>
       <button role="tab" data-tab="queue">Patient queue<span class="lock">locked</span></button>
       <button role="tab" data-tab="methods">Methods</button>
     </nav>
@@ -338,6 +355,29 @@ footer{max-width:1400px;margin:0 auto;padding:0 32px 32px;font-size:12.5px;color
 </section>
 
 <!-- ============ METHODS ============ -->
+<section class="tab" id="t-query">
+  <p class="intro">Build your own table. Choose what to count, how to break it down and which sites and dates to include, then download the result in Excel, Word or PDF. The query works on the same aggregated counts as the rest of the dashboard: it cannot list individual patients (names and phone numbers stay in the locked Patient queue).</p>
+  <div class="card">
+    <div class="qform">
+      <label>What to look at<select id="qyData"></select></label>
+      <label>Measure<select id="qyMeasure"></select></label>
+      <label>Rows (break down by)<select id="qyRows"></select></label>
+      <label>Columns (optional)<select id="qyCols"></select></label>
+      <label>District<select id="qyDistrict"></select></label>
+      <label>Facility<select id="qyFacility"></select></label>
+      <label>Site type<select id="qySite"><option value="all">All sites</option><option value="cem">CEM sites</option><option value="non">Non-CEM sites</option></select></label>
+      <label>From week<input type="date" id="qyFrom"></label>
+      <label>To week<input type="date" id="qyTo"></label>
+    </div>
+    <p class="qhint" id="qyHint"></p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px">
+      <button class="btn primary" id="qyXlsx">Download Excel</button><button class="btn" id="qyDoc">Download Word</button><button class="btn" id="qyPdf">Download PDF</button><button class="btn" id="qyReset">Reset</button>
+    </div>
+    <div class="twrap" id="qyTable" style="max-height:480px"></div>
+  </div>
+  <div class="card" style="margin-top:16px"><h3 id="qyChartTitle">Chart</h3><div class="chart tall" id="chQuery"></div></div>
+</section>
+
 <section class="tab" id="t-methods">
   <div class="grid">
     <div class="card c6"><h3>Data and updates</h3><dl class="defs">
@@ -425,6 +465,7 @@ function kpis(id, items) {
   items.forEach(it => { const c = el("div", { class: "kpi" }); const kp = el("p", { class: "k" }, it.k); const ic = infoIcon(it.k); if (ic) kp.appendChild(ic); c.appendChild(kp); c.appendChild(el("p", { class: "v" }, it.v));
     if (it.d) c.appendChild(el("p", { class: "d" }, it.d));
     if (it.t) { const [, lab, col] = status(it.raw, it.t); const s = el("span", { class: "st" }); const dt = el("span", { class: "dot" }); dt.style.background = col; s.append(dt, document.createTextNode(lab)); c.appendChild(s); }
+    if (DRILL[it.k]) { c.classList.add("click"); c.tabIndex = 0; c.setAttribute("role", "button"); c.appendChild(el("span", { class: "more" }, "Click for details")); c.onclick = e => { if (!(e.target.closest && e.target.closest(".info"))) openDrill(it.k); }; c.onkeydown = e => { if (e.key === "Enter") openDrill(it.k); }; }
     if (it.alarm != null) { const s = el("span", { class: "st" }); const dt = el("span", { class: "dot" }); dt.style.background = it.alarm ? css("--critical") : css("--good"); s.append(dt, document.createTextNode(it.alarm ? it.alarmText || "Review" : it.okText || "None")); c.appendChild(s); }
     box.appendChild(c); });
 }
@@ -506,7 +547,18 @@ const DEF = {
   "CEM enrolment: Day 3 FBC done": "CEM participants with a Day 3 full blood count (Hb recorded), against the 1,500 target and the number expected by today.",
   "Consenting (enrolled for CEM)": "Patients enrolled for CEM in Form 1 who consented at the Day 0 visit, divided by those with a Day 0 consent answer. Target 100%."
 };
-const infoIcon = k => { const t = DEF[k]; if (!t) return null; const i = el("i", { class: "info", title: t, tabindex: "0", "aria-label": t }, "i"); return i; };
+const infoIcon = k => { const t = DEF[k]; if (!t) return null; const i = el("i", { class: "info", tabindex: "0", role: "button", "aria-label": "What is " + k + "?" }, "i"); i.dataset.def = t; i.dataset.k = k; return i; };
+let popEl = null;
+function closePop() { if (popEl) { popEl.remove(); popEl = null; } }
+document.addEventListener("click", e => {
+  const ic = e.target.closest && e.target.closest(".info");
+  if (ic) { e.stopPropagation(); e.preventDefault(); const same = popEl && popEl.dataset.k === ic.dataset.k; closePop(); if (same) return;
+    popEl = el("div", { class: "pop", role: "tooltip" }); popEl.dataset.k = ic.dataset.k; popEl.append(el("b", {}, ic.dataset.k), document.createTextNode(ic.dataset.def));
+    document.body.appendChild(popEl); const r = ic.getBoundingClientRect(), w = Math.min(300, window.innerWidth - 24);
+    popEl.style.left = Math.max(12, Math.min(window.scrollX + r.left - 12, window.scrollX + window.innerWidth - w - 12)) + "px"; popEl.style.top = (window.scrollY + r.bottom + 8) + "px"; return; }
+  if (popEl && !(e.target.closest && e.target.closest(".pop"))) closePop();
+}, true);
+document.addEventListener("keydown", e => { if (e.key === "Escape") { closePop(); closeDrill(); } if ((e.key === "Enter" || e.key === " ") && e.target.classList && e.target.classList.contains("info")) { e.preventDefault(); e.target.click(); } });
 const addDays = (iso, d) => { const t = new Date(iso + "T00:00:00Z"); t.setUTCDate(t.getUTCDate() + d); return t.toISOString().slice(0, 10); };
 const mondayOf = iso => { const t = new Date(iso + "T00:00:00Z"); t.setUTCDate(t.getUTCDate() - (t.getUTCDay() + 6) % 7); return t.toISOString().slice(0, 10); };
 const daysAgo = d => d ? Math.round((new Date(D.meta.today + "T00:00:00Z") - new Date(d + "T00:00:00Z")) / 864e5) : null;
@@ -688,7 +740,7 @@ function renderPilotTargets() {
   const cls = { "Met": "g", "On track": "g", "Close": "w", "Not met": "b", "Behind": "b", "No data": "na", "Too early": "na" };
   table("tbPilotTargets", [{ label: "Indicator" }, { label: "Target", num: 1 }, { label: "Achieved", num: 1 }, { label: "n / N", num: 1 }, { label: "95% CI", num: 1 },
     { label: "Status", fmt: v => v }, { label: "Notes" }], rows);
-  document.querySelectorAll("#tbPilotTargets tbody tr").forEach((tr, i) => { const ic = infoIcon(rows[i].Indicator); if (ic) tr.children[0].appendChild(ic); const td = tr.children[5]; const v = rows[i].Status; td.replaceChildren(el("span", { class: "chip " + cls[v] }, v)); });
+  document.querySelectorAll("#tbPilotTargets tbody tr").forEach((tr, i) => { const ic = infoIcon(rows[i].Indicator); if (ic) tr.children[0].appendChild(ic); if (DRILL[rows[i].Indicator]) { tr.classList.add("click"); tr.title = "Click for details"; tr.onclick = e => { if (!(e.target.closest && e.target.closest(".info"))) openDrill(rows[i].Indicator); }; } const td = tr.children[5]; const v = rows[i].Status; td.replaceChildren(el("span", { class: "chip " + cls[v] }, v)); });
 }
 function enrolCumOpt() {
   const ed = F("enrol_day", false); if (!ed.length) return null; const b = base();
@@ -1097,13 +1149,259 @@ function setupQueue() {
 }
 
 /* ---------- Render cycle ---------- */
+/* ================= DRILL-DOWN: click an indicator for the detail ================= */
+const isP = r => true;
+const DRILL = (() => {
+  const reg = (num, den, target, dir, extra) => ({ t: "reg", num: r => r[num] || 0, den: den ? r => r[den] || 0 : null, week: true, target, dir, extra });
+  const cov = reg("given", "pf", 80, "gt", { t: "not_elig", key: "reason", title: "Why patients were not eligible" });
+  const dot = reg("dot", "given", 95, "gt", { t: "dot_reason", key: "reason", title: "Reasons given when the dose was not observed" });
+  const fu = { t: "fu", num: r => r.status === "Completed" ? r.n : 0, den: r => ["Completed", "Due now", "Overdue", "Missed"].includes(r.status) ? r.n : 0, week: true, target: 90, dir: "gt", weekLabel: "week of Day 0",
+    extra: { t: "fu", key: "visit", title: "Completed / due, by visit", rate: [r => r.status === "Completed" ? r.n : 0, r => ["Completed", "Due now", "Overdue", "Missed"].includes(r.status) ? r.n : 0] } };
+  const sae = { t: "safety", num: r => r.sae || 0, den: r => r.n || 0, week: false, target: 0.5, dir: "lt" };
+  const cons = { t: "consent", num: r => r.consent === "Consented" ? r.n : 0, den: r => ["Consented", "Declined at Day 0"].includes(r.consent) ? r.n : 0, week: false, target: 100, dir: "eq",
+    extra: { t: "consent", key: "consent", title: "Day 0 consent status" } };
+  const enr = { custom: "enrol" };
+  return {
+    "Patients registered": reg("registered", null, null, null, { t: "tests", key: "test", title: "Tests done" }),
+    "Primaquine given": reg("given", "eligible", 90, "gt", { t: "refusal", key: "reason", title: "Why eligible patients declined primaquine" }),
+    "Enrolled in CEM": reg("enrolled", "cem_offered", 90, "gt"),
+    "SLDP coverage (of P. falciparum cases)": cov, "DOT compliance": dot, "Directly observed": dot,
+    "Pre-screening compliance": reg("given_screened", "given", 100, "eq"),
+    "Follow-up completion": fu,
+    "Contacts overdue today": { t: "queue", num: r => r.status === "Overdue" ? r.n : 0, den: null, week: false, extra: { t: "queue", key: "visit", title: "Overdue, due now and upcoming, by visit", split: "status" } },
+    "Participants with an AE": { t: "safety", num: r => r.ae || 0, den: r => r.n || 0, week: false, extra: { t: "ev", key: "intensity", title: "Adverse events by intensity" } },
+    "Serious adverse events": { t: "ev", num: r => r.serious ? r.n : 0, den: null, week: true, extra: { t: "ev", key: "src", title: "Serious events by source", filter: r => r.serious } },
+    "Serious adverse event rate (CEM participants)": sae,
+    "Hb fall of 2 g/dL or more": { t: "safety", num: r => r.hb_drop || 0, den: r => r.hb_pairs || 0, week: false, extra: { t: "safety", key: "g6", title: "By G6PD status", rate: [r => r.hb_drop || 0, r => r.hb_pairs || 0] } },
+    "Critical data issues": { t: "dq", num: r => r.n || 0, den: null, week: false, extra: { t: "dq", key: "check", title: "Issues by check" } },
+    "ADR reporting": { t: "ev", num: r => r.reported ? r.n : 0, den: r => r.n || 0, week: true, target: 100, dir: "eq" },
+    "Consenting (enrolled for CEM)": cons,
+    "CEM enrolment vs expected": enr, "CEM enrolment: Day 0 completed": enr, "CEM enrolment: Day 3 FBC done": enr
+  };
+})();
+let drillChartIds = [];
+function closeDrill() { const m = $("drillBg"); if (m) { drillChartIds.forEach(id => { if (charts[id]) { charts[id].dispose(); delete charts[id]; } }); drillChartIds = []; m.remove(); document.body.style.overflow = ""; } }
+function openDrill(name) {
+  const sp = DRILL[name]; if (!sp) return; closeDrill(); closePop();
+  const fs = selectedFacilities(), F2 = t => rows(D[t]).filter(r => fs.has(r.f)), fac = new Map(FAC().map(f => [f.code, f]));
+  const bg = el("div", { class: "modal-bg", id: "drillBg" }), m = el("div", { class: "modal", role: "dialog", "aria-modal": "true", "aria-label": name });
+  bg.onclick = e => { if (e.target === bg) closeDrill(); };
+  const x = el("button", { class: "x", "aria-label": "Close" }, "×"); x.onclick = closeDrill;
+  m.append(x, el("h3", {}, name), el("p", { class: "def" }, DEF[name] || ""));
+  const g = el("div", { class: "grid" }); bg.appendChild(m); document.body.appendChild(bg); document.body.style.overflow = "hidden";
+  const card = (cls, title, note) => { const c = el("div", { class: "card " + cls }); c.appendChild(el("h3", {}, title)); if (note) c.appendChild(el("p", { class: "note" }, note)); g.appendChild(c); return c; };
+  const chartIn = (c, id, tall) => { const d = el("div", { class: "chart" + (tall ? " tall" : ""), id }); c.appendChild(d); drillChartIds.push(id); return id; };
+  const ok = (v, sp) => v == null || sp.target == null ? null : sp.dir === "lt" ? v < sp.target : sp.dir === "eq" ? v >= 100 : v >= sp.target;
+
+  if (sp.custom === "enrol") {
+    const me = monthsElapsed(), en = F2("enrol_day"), sf = F2("safety"), cs = F2("consent");
+    const data = FAC().filter(f => fs.has(f.code) && f.cem_site).map(f => { const e = sum(en.filter(r => r.f === f.code)), exp = Math.round(Math.min(f.target_total, f.target_month * me));
+      return { "CEM site": f.label, "District": f.district, "Enrolled (Form 1)": e, "Day 0 done": sum(sf.filter(r => r.f === f.code), "d0"), "Day 3 FBC": sum(sf.filter(r => r.f === f.code), "d3_fbc"),
+        "No Day 0 form": sum(cs.filter(r => r.f === f.code && r.consent === "No Day 0 form yet")), "Expected by today": exp, "Of expected": pct(e, exp), "5-month target": f.target_total }; });
+    const tot = k => data.reduce((a, r) => a + (r[k] || 0), 0);
+    const top = el("p", {}); top.innerHTML = `<span class="big">${fmtN(tot("Enrolled (Form 1)"))}</span> enrolled in CEM · ${fmtN(tot("Day 0 done"))} with Day 0 done · ${fmtN(tot("Day 3 FBC"))} with a Day 3 FBC · ${fmtN(tot("Expected by today"))} expected by today (${me.toFixed(1)} of ${D.meta.protocol.enrol_months} months since ${D.meta.pilot_start})`;
+    m.appendChild(top); m.appendChild(g);
+    const c1 = card("c12", "By CEM site", "Sorted by share of the expected number reached; sites furthest behind first."); const tw = el("div", { class: "twrap", id: "drTb" }); c1.appendChild(tw);
+    table("drTb", [{ label: "CEM site" }, { label: "District" }, { label: "Enrolled (Form 1)", num: 1 }, { label: "Day 0 done", num: 1 }, { label: "Day 3 FBC", num: 1 }, { label: "No Day 0 form", num: 1 }, { label: "Expected by today", num: 1 }, { label: "Of expected", num: 1, chip: [90, 70], fmt: fmtP }, { label: "5-month target", num: 1 }],
+      data.sort((a, b) => (a["Of expected"] ?? -1) - (b["Of expected"] ?? -1)));
+    const c2 = card("c12", "Enrolled against expected"); const id = chartIn(c2, "drC1", true);
+    const s2 = [...data].reverse();
+    draw(id, barOpt(s2.map(r => r["CEM site"]), [{ name: "Enrolled", data: s2.map(r => r["Enrolled (Form 1)"]), itemStyle: { color: css("--s1") } }, { name: "Day 0 done", data: s2.map(r => r["Day 0 done"]), itemStyle: { color: css("--s3") } }, { name: "Expected by today", data: s2.map(r => r["Expected by today"]), itemStyle: { color: css("--neutral") } }], { horizontal: true }));
+    return;
+  }
+  const R = F2(sp.t), N = sum(R.map(r => ({ n: sp.num(r) }))), Dn = sp.den ? sum(R.map(r => ({ n: sp.den(r) }))) : null, v = sp.den ? pct(N, Dn) : null;
+  const top = el("p", {});
+  top.innerHTML = sp.den ? `<span class="big">${fmtP(v)}</span> &nbsp;${fmtN(N)} of ${fmtN(Dn)}${sp.target != null ? ` · target ${sp.dir === "lt" ? "below" : sp.dir === "eq" ? "" : "above"} ${sp.target}%` : ""}` : `<span class="big">${fmtN(N)}</span>`;
+  m.appendChild(top); m.appendChild(g);
+  // by facility
+  const byF = FAC().filter(f => fs.has(f.code)).map(f => { const X = R.filter(r => r.f === f.code), a = sum(X.map(r => ({ n: sp.num(r) }))), b = sp.den ? sum(X.map(r => ({ n: sp.den(r) }))) : null;
+    return { f, a, b, v: sp.den ? pct(a, b) : a }; }).filter(r => sp.den ? r.b > 0 : r.a > 0);
+  byF.sort((p, q) => sp.den ? ((sp.dir === "lt" ? -1 : 1) * ((p.v ?? 0) - (q.v ?? 0))) : q.a - p.a);
+  if (sp.week) {
+    const ws = uniq(R.map(r => r.w).filter(Boolean)).sort();
+    const c = card("c7", "Week by week", "By " + (sp.weekLabel || "week of registration or event")); const id = chartIn(c, "drC1");
+    const vals = ws.map(w => { const X = R.filter(r => r.w === w), a = sum(X.map(r => ({ n: sp.num(r) }))), b = sp.den ? sum(X.map(r => ({ n: sp.den(r) }))) : null; return sp.den ? (b ? +(100 * a / b).toFixed(1) : null) : a; });
+    const o = sp.den ? { textStyle: base().textStyle, grid: base().grid, tooltip: Object.assign({}, base().tooltip, { trigger: "axis" }), xAxis: ax({ type: "category", data: ws.map(wlab) }), yAxis: ax({ type: "value", min: 0, max: 100, axisLabel: { formatter: "{value}%" } }),
+      series: [{ type: "line", data: vals, connectNulls: true, symbolSize: 8, lineStyle: { width: 2.5, color: css("--s1") }, itemStyle: { color: css("--s1") },
+        markLine: sp.target != null ? { silent: true, symbol: "none", lineStyle: { type: "dashed", color: css("--ink-3") }, label: { formatter: "target " + sp.target + "%", color: css("--ink-3"), position: "insideEndTop" }, data: [{ yAxis: sp.target }] } : undefined }] }
+      : barOpt(ws.map(wlab), [{ name: name, data: vals, itemStyle: { color: css("--s1") } }], { legend: false, labels: true });
+    draw(id, ws.length ? o : null);
+  }
+  const c2 = card(sp.week ? "c5" : "c12", "By facility", sp.den ? (sp.target != null ? "Furthest from the target first" : "") : "Highest first"); const id2 = chartIn(c2, "drC2", byF.length > 8);
+  const top12 = byF.slice(0, 15).reverse();
+  draw(id2, top12.length ? barOpt(top12.map(r => r.f.label), [{ name: sp.den ? "%" : "Count", data: top12.map(r => sp.den ? (r.v == null ? null : +r.v.toFixed(1)) : r.a),
+    itemStyle: { color: p => { const r = top12[p.dataIndex], k = ok(r.v, sp); return k == null ? css("--s1") : k ? css("--good") : css("--critical"); } } }], { horizontal: true, legend: false, labels: true }) : null);
+  const c3 = card("c12", "Facility table", "Facilities with data for this indicator."); const tw = el("div", { class: "twrap", id: "drTb" }); c3.appendChild(tw);
+  table("drTb", [{ label: "Facility" }, { label: "District" }, { label: "Type" }, { label: sp.den ? "Numerator" : "Count", num: 1 }, ...(sp.den ? [{ label: "Denominator", num: 1 }, { label: "Value", num: 1, fmt: fmtP, chip: sp.target != null && sp.dir !== "lt" ? [sp.target, sp.target - 10] : null }] : []), { label: "Against target" }],
+    byF.map(r => ({ "Facility": r.f.label, "District": r.f.district, "Type": r.f.cem_site ? "CEM" : "Non-CEM", [sp.den ? "Numerator" : "Count"]: r.a, "Denominator": r.b, "Value": r.v,
+      "Against target": (() => { const k = ok(r.v, sp); return k == null ? "–" : (sp.den && r.b < MIN_N_JUDGE ? "Too few to judge (" + (k ? "meets" : "below") + ")" : k ? "Meets target" : "Below target"); })() })));
+  if (sp.extra) {
+    const E = F2(sp.extra.t).filter(sp.extra.filter || isP), keys = uniq(E.map(r => r[sp.extra.key])).filter(k => k != null);
+    const lab = k => sp.extra.key === "visit" ? (VIS.find(v => v[0] === k) || [k, k])[1] : String(k);
+    const c4 = card("c12", sp.extra.title); const id4 = chartIn(c4, "drC4");
+    if (sp.extra.rate) { const vals = keys.map(k => { const X = E.filter(r => r[sp.extra.key] === k), a = sum(X.map(r => ({ n: sp.extra.rate[0](r) }))), b = sum(X.map(r => ({ n: sp.extra.rate[1](r) }))); return b ? +(100 * a / b).toFixed(1) : null; });
+      draw(id4, keys.length ? barOpt(keys.map(lab), [{ name: "%", data: vals, itemStyle: { color: css("--s3") } }], { legend: false, labels: true }) : null); }
+    else if (sp.extra.split) { const sv = uniq(E.map(r => r[sp.extra.split]));
+      draw(id4, keys.length ? barOpt(keys.map(lab), sv.map(s => ({ name: s, data: keys.map(k => sum(E.filter(r => r[sp.extra.key] === k && r[sp.extra.split] === s))), itemStyle: { color: SC()[s] || css("--s1") } })), { stack: true }) : null); }
+    else { const mp = new Map(keys.map(k => [lab(k), sum(E.filter(r => r[sp.extra.key] === k))])); draw(id4, rankOpt(mp, css("--s2"))); }
+  }
+  requestAnimationFrame(() => drillChartIds.forEach(id => charts[id] && charts[id].resize()));
+}
+
+/* ================= QUERY: build your own table and download it ================= */
+const QCOL = { f: "Facility", district: "District", site: "Site type", w: "Week", age: "Age group", sex: "Sex", reason: "Reason", test: "Test", pf: "P. falciparum positive", act: "ACT", visit: "Visit",
+  status: "Status", done: "Done", result: "Call result", src: "Source", intensity: "Intensity", serious: "Serious", outcome: "Outcome", sus_sldp: "SLDP suspected", sus_act: "ACT suspected", resolved: "Resolved",
+  hospitalised: "Hospitalised", death: "Death", reported: "Reported", on_time: "Reported on time", hbg: "Day 0 Hb grade", g6: "G6PD status", form: "Form", check: "Check", severity: "Severity", lag: "Time to data entry",
+  d: "Due date", consent: "Day 0 consent", basis: "Dosing table followed", band: "Weight band", dose: "Dose", timing: "Timing", attempts: "Calls needed", age_grp: "Age",
+  n: "Count", registered: "Patients registered", tested: "Tested", eligible: "Passed eligibility screen", accepted: "Accepted primaquine", given: "Primaquine given", cem_offered: "Given at a CEM site",
+  enrolled: "Enrolled in CEM", dose_ok: "Dose matched a table", dose_flag: "Dose matched neither table", dot: "Dose observed (DOT)", dot_no: "Dose not observed", dot_nr: "DOT not recorded",
+  given_screened: "Given after a passed screen", counselled: "Counselled", d0: "Day 0 done", d3_fbc: "Day 3 FBC done", pdays: "Person-days", ae: "With an adverse event", sae: "With a serious adverse event",
+  haem: "Haematological event", hb_pairs: "With Day 0 and Day 3 Hb", hb_drop: "Hb fall of 2 g/dL or more", hb_sum: "Sum of Hb change", hosp: "Hospitalised" };
+const QDATA = {
+  reg: { label: "Registrations, screening and treatment (Form 1)", rates: { cov: ["given", "pf", "SLDP coverage (% of Pf cases)"], dotp: ["dot", "given", "DOT (% of doses observed)"], eligp: ["eligible", "pf", "Eligible (% of Pf cases)"], givep: ["given", "eligible", "Given (% of eligible)"], enrp: ["enrolled", "cem_offered", "Enrolled in CEM (% of given at CEM sites)"], scrp: ["given_screened", "given", "Pre-screening compliance (%)"] }, def: "given" },
+  not_elig: { label: "Reasons patients were not eligible" }, refusal: { label: "Reasons eligible patients declined primaquine" }, not_disp: { label: "Reasons treatment was not dispensed" },
+  dot_reason: { label: "Reasons the dose was not observed" }, tests: { label: "Tests done and positivity" }, act: { label: "ACT dispensed" }, dose_basis: { label: "Dosing table followed" }, dose_band: { label: "Dose by weight band" },
+  fu: { label: "CEM contacts: status of every scheduled visit", wnote: "week of Day 0" }, contacts_week: { label: "CEM contacts recorded in Form 2" }, calls: { label: "Telephone call outcomes" },
+  workload: { label: "Contacts due in the next 14 days" }, exits: { label: "CEM participant status" }, consent: { label: "Day 0 consent" },
+  ev: { label: "Adverse events (CEM and Form 3)" }, safety: { label: "CEM participants: safety measures", rates: { aep: ["ae", "n", "With an adverse event (%)"], saep: ["sae", "n", "With a serious adverse event (%)"], hbp: ["hb_drop", "hb_pairs", "Hb fall of 2 g/dL or more (% with both Hb)"] }, def: "n" },
+  exposure: { label: "Inadvertent exposures" }, dq: { label: "Data-quality issues" }, subs_week: { label: "Forms submitted" }, entry_lag: { label: "Time from contact to data entry" }, completeness: { label: "Completeness of key fields", rates: { comp: ["__complete", "n", "Complete (%)"] } }
+};
+let qyInit = false;
+function qyVal(col, v) {
+  if (v == null || v === "") return "Not recorded";
+  if (col === "f") { const f = FAC().find(x => x.code === v); return f ? f.label : v; }
+  if (col === "w") return "Week of " + wlab(v);
+  if (col === "visit") { const x = VIS.find(q => q[0] === v); return x ? x[1] : v === "unscheduled" ? "Unscheduled" : v; }
+  if (col === "d") return v === "overdue" ? "Before today" : new Date(v + "T00:00:00Z").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
+  if (v === true) return "Yes"; if (v === false) return "No";
+  return String(v);
+}
+function qyColumns(key) {
+  const R = rows(D[key]); if (!R.length) return { dims: ["f", "district", "site"], meas: ["n"] };
+  const cols = Object.keys(R[0]); const numeric = c => R.every(r => r[c] == null || typeof r[c] === "number");
+  const meas = cols.filter(c => numeric(c) && !["bin"].includes(c)), dims = cols.filter(c => !meas.includes(c));
+  if (key === "completeness") meas.push("__complete");
+  const d2 = dims.includes("f") ? ["f", "district", "site", ...dims.filter(c => c !== "f")] : dims;
+  return { dims: d2, meas: meas.length ? meas : ["n"] };
+}
+function fillSel(s, opts, keep) { const cur = keep ? s.value : null; s.replaceChildren(...opts.map(([v, l]) => el("option", { value: v }, l))); if (cur && opts.some(o => o[0] === cur)) s.value = cur; }
+function qySetup() {
+  fillSel($("qyData"), Object.entries(QDATA).filter(([k]) => D[k]).map(([k, v]) => [k, v.label]));
+  const ds = uniq(FAC().map(f => f.district)).filter(d => d && d !== "Unknown").sort();
+  fillSel($("qyDistrict"), [["all", "All districts"], ...ds.map(d => [d, d])]);
+  ["qyData", "qyDistrict"].forEach(id => $(id).onchange = () => { qyOptions(); renderQuery(); });
+  ["qyMeasure", "qyRows", "qyCols", "qyFacility", "qySite", "qyFrom", "qyTo"].forEach(id => $(id).onchange = renderQuery);
+  $("qyReset").onclick = () => { $("qyData").value = "reg"; $("qyDistrict").value = "all"; $("qySite").value = "all"; $("qyFrom").value = ""; $("qyTo").value = ""; qyOptions(true); renderQuery(); };
+  $("qyXlsx").onclick = () => qyExport("xlsx"); $("qyDoc").onclick = () => qyExport("doc"); $("qyPdf").onclick = () => qyExport("pdf");
+  qyOptions(true); qyInit = true;
+}
+function qyOptions(reset) {
+  const key = $("qyData").value, cfg = QDATA[key] || {}, { dims, meas } = qyColumns(key);
+  const mOpts = [...meas.filter(m => m !== "__complete").map(m => [m, QCOL[m] || m]), ...Object.entries(cfg.rates || {}).map(([k, v]) => ["rate:" + k, v[2]])];
+  fillSel($("qyMeasure"), mOpts, !reset); if (reset && cfg.def) $("qyMeasure").value = cfg.def;
+  const dOpts = dims.map(d => [d, (QCOL[d] || d) + (d === "w" && cfg.wnote ? " (" + cfg.wnote + ")" : "")]);
+  fillSel($("qyRows"), dOpts, !reset); fillSel($("qyCols"), [["", "None"], ...dOpts], !reset);
+  if (reset) { $("qyRows").value = dims.includes("f") ? "f" : dims[0]; $("qyCols").value = ""; }
+  const dist = $("qyDistrict").value;
+  fillSel($("qyFacility"), [["all", "All facilities"], ...FAC().filter(f => f.code !== "unknown" && (dist === "all" || f.district === dist)).map(f => [f.code, f.label])], true);
+  const hasW = rows(D[key]).some(r => r.w || r.d); $("qyFrom").disabled = $("qyTo").disabled = !hasW;
+}
+function qyCompute() {
+  const key = $("qyData").value, cfg = QDATA[key] || {}, meas = $("qyMeasure").value, rk = $("qyRows").value, ck = $("qyCols").value;
+  const dist = $("qyDistrict").value, fac = $("qyFacility").value, site = $("qySite").value, from = $("qyFrom").value, to = $("qyTo").value;
+  const fm = new Map(FAC().map(f => [f.code, f]));
+  let R = rows(D[key]).filter(r => { const f = fm.get(r.f) || { district: "Unknown", cem_site: false };
+    if (r.f !== undefined) { if (dist !== "all" && f.district !== dist) return false; if (fac !== "all" && r.f !== fac) return false; if (site === "cem" && !f.cem_site) return false; if (site === "non" && f.cem_site) return false; }
+    const dd = r.w || (r.d && r.d !== "overdue" ? r.d : null);
+    if (from && dd && dd < mondayOf(from)) return false; if (to && dd && dd > to) return false; return true; });
+  R = R.map(r => { const f = fm.get(r.f); return Object.assign({}, r, { district: f ? f.district : "Unknown", site: f ? (f.cem_site ? "CEM site" : "Non-CEM site") : "Unknown", __complete: (r.n || 0) - (r.missing || 0) }); });
+  const isRate = meas.startsWith("rate:"), rate = isRate ? cfg.rates[meas.slice(5)] : null;
+  const val = X => isRate ? pct(sum(X, rate[0]), sum(X, rate[1])) : sum(X, meas);
+  const order = (col, vals) => col === "visit" ? vals.sort((a, b) => VIS.findIndex(v => v[0] === a) - VIS.findIndex(v => v[0] === b)) : col === "w" || col === "d" ? vals.sort((a, b) => a === "overdue" ? -1 : b === "overdue" ? 1 : a < b ? -1 : 1) : vals.sort((a, b) => qyVal(col, a).localeCompare(qyVal(col, b)));
+  let rv = order(rk, uniq(R.map(r => r[rk])));
+  const cv = ck ? order(ck, uniq(R.map(r => r[ck]))) : [];
+  if (!ck && !["w", "d", "visit"].includes(rk) && !isRate) rv.sort((a, b) => val(R.filter(r => r[rk] === b)) - val(R.filter(r => r[rk] === a)));
+  const head = [QCOL[rk] || rk, ...(ck ? cv.map(c => qyVal(ck, c)) : []), ck ? "Total" : (isRate ? rate[2] : (QCOL[meas] || meas))];
+  const body = rv.map(v => { const X = R.filter(r => r[rk] === v); return [qyVal(rk, v), ...(ck ? cv.map(c => val(X.filter(r => r[ck] === c))) : []), val(X)]; });
+  const total = ["Total", ...(ck ? cv.map(c => val(R.filter(r => r[ck] === c))) : []), val(R)];
+  const mlab = isRate ? rate[2] : (QCOL[meas] || meas);
+  const filt = [dist !== "all" ? "District: " + dist : null, fac !== "all" ? "Facility: " + (fm.get(fac) || {}).label : null, site !== "all" ? (site === "cem" ? "CEM sites only" : "Non-CEM sites only") : null,
+    from ? "From week of " + mondayOf(from) : null, to ? "To " + to : null].filter(Boolean);
+  return { head, body, total, isRate, mlab, title: `${mlab} by ${(QCOL[rk] || rk).toLowerCase()}${ck ? " and " + (QCOL[ck] || ck).toLowerCase() : ""}`, dataset: cfg.label, filt, rk, ck, cv, rv };
+}
+const qyFmt = (v, isRate) => v == null ? "–" : isRate ? fmtP(v) : fmtN(v);
+function renderQuery() {
+  if (!qyInit) qySetup();
+  const Q = qyCompute(); window._qy = Q;
+  $("qyHint").textContent = `${Q.dataset}. ${Q.filt.length ? "Filters: " + Q.filt.join("; ") + "." : "All facilities, all dates."} ${Q.body.length} row(s). Data as of ${D.meta.pulled_at || D.meta.generated_at}.`;
+  const cols = Q.head.map((h, i) => ({ label: h, num: i > 0 ? 1 : 0, fmt: i > 0 ? v => qyFmt(v, Q.isRate) : null }));
+  const data = Q.body.map(r => Object.fromEntries(Q.head.map((h, i) => [h, r[i]]))), tot = Object.fromEntries(Q.head.map((h, i) => [h, Q.total[i]]));
+  table("qyTable", cols, data, { total: tot });
+  $("qyChartTitle").textContent = Q.title;
+  const labels = Q.body.map(r => r[0]), many = labels.length > 8 || labels.some(l => String(l).length > 14);
+  let o;
+  if (!Q.body.length) o = null;
+  else if (Q.ck) { const pal = [css("--s1"), css("--s2"), css("--s3"), css("--s4"), css("--warning"), css("--seq2"), css("--critical"), css("--neutral-2"), css("--seq4"), css("--serious")];
+    o = barOpt(labels, Q.cv.slice(0, 10).map((c, j) => ({ name: qyVal(Q.ck, c), data: Q.body.map(r => r[1 + j] == null ? null : +(+r[1 + j]).toFixed(1)), itemStyle: { color: (Q.ck === "status" && SC()[qyVal(Q.ck, c)]) || pal[j % pal.length] } })), { stack: !Q.isRate, horizontal: many }); }
+  else o = barOpt(labels, [{ name: Q.mlab, data: Q.body.map(r => r[r.length - 1] == null ? null : +(+r[r.length - 1]).toFixed(1)), itemStyle: { color: css("--s1") } }], { horizontal: many, legend: false, labels: true });
+  if (o && many) $("chQuery").style.height = Math.max(320, 40 + labels.length * 28) + "px";
+  draw("chQuery", o); if (charts.chQuery) charts.chQuery.resize();
+}
+const loadScript = src => new Promise((ok, bad) => { if (document.querySelector(`script[src="${src}"]`)) return ok(); const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = () => bad(new Error("Could not load " + src)); document.head.appendChild(s); });
+/* Charts are drawn as SVG; turn one into a PNG for Word and PDF downloads */
+function chartPng(ch) { return new Promise(res => { if (!ch) return res(null);
+  const url = ch.getDataURL({ type: "svg", backgroundColor: "#ffffff" }), w = ch.getWidth(), h = ch.getHeight(), img = new Image();
+  img.onload = () => { const c = document.createElement("canvas"); c.width = w * 2; c.height = h * 2; const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height); res({ data: c.toDataURL("image/png"), jpg: c.toDataURL("image/jpeg", 0.9), w, h }); };
+  img.onerror = () => res(null); img.src = url; }); }
+function qyFile(ext) { return `SLDP_query_${(window._qy.title || "result").replace(/[^A-Za-z0-9]+/g, "_").slice(0, 60)}_${D.meta.today}.${ext}`; }
+async function qyExport(kind) {
+  const Q = window._qy || qyCompute(); const meta = [`NMEP SLDP pilot: ${Q.title}`, Q.dataset, Q.filt.length ? "Filters: " + Q.filt.join("; ") : "All facilities, all dates", `Data as of ${D.meta.pulled_at || D.meta.generated_at}. Aggregate counts only.`];
+  const cell = v => typeof v === "number" ? (Q.isRate ? +v.toFixed(1) : v) : v;
+  try {
+    if (kind === "xlsx") {
+      await loadScript("https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js");
+      const aoa = [...meta.map(x => [x]), [], Q.head.map((h, i) => i && Q.isRate ? h + " (%)" : h), ...Q.body.map(r => r.map(cell)), Q.total.map(cell)];
+      const ws = XLSX.utils.aoa_to_sheet(aoa); ws["!cols"] = Q.head.map((h, i) => ({ wch: i ? Math.max(12, h.length + 2) : 34 }));
+      const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "Query"); XLSX.writeFile(wb, qyFile("xlsx"));
+    } else if (kind === "doc") {
+      const esc = s => String(s).replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+      const pi = await chartPng(charts.chQuery), img = pi ? pi.data : null;
+      const html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"><title>${esc(Q.title)}</title>
+<style>body{font-family:Calibri,Arial,sans-serif;font-size:11pt;line-height:1.5} h1{font-size:16pt;color:#0F2A44;margin:0} .sub{color:#0E7C7B;font-size:10pt;text-transform:uppercase;letter-spacing:1px} p{margin:2pt 0;color:#4B5868}
+table{border-collapse:collapse;width:100%;margin-top:10pt;font-size:10pt} th{background:#0F2A44;color:#fff;padding:5pt;text-align:left} td{border-bottom:1px solid #DDE3E8;padding:4pt 5pt} td.n,th.n{text-align:right} tr.t td{font-weight:bold;background:#EAF3F2}</style></head><body>
+<p class="sub">National Malaria Elimination Programme (NMEP) · SLDP pilot</p><h1>${esc(Q.title)}</h1>${meta.slice(1).map(x => `<p>${esc(x)}</p>`).join("")}
+<table><tr>${Q.head.map((h, i) => `<th class="${i ? "n" : ""}">${esc(h)}</th>`).join("")}</tr>${Q.body.map(r => `<tr>${r.map((v, i) => `<td class="${i ? "n" : ""}">${esc(i ? qyFmt(v, Q.isRate) : v)}</td>`).join("")}</tr>`).join("")}
+<tr class="t">${Q.total.map((v, i) => `<td class="${i ? "n" : ""}">${esc(i ? qyFmt(v, Q.isRate) : v)}</td>`).join("")}</tr></table>${img ? `<p><br><img src="${img}" width="640"></p>` : ""}</body></html>`;
+      const a = el("a", { href: URL.createObjectURL(new Blob(["﻿", html], { type: "application/msword" })), download: qyFile("doc") }); document.body.appendChild(a); a.click(); a.remove();
+    } else {
+      await loadScript("https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js");
+      await loadScript("https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js");
+      const { jsPDF } = window.jspdf, land = Q.head.length > 6, doc = new jsPDF({ orientation: land ? "landscape" : "portrait", unit: "pt", format: "a4" }), W = doc.internal.pageSize.getWidth();
+      doc.setFillColor(15, 42, 68); doc.rect(0, 0, W, 64, "F"); doc.setFillColor(224, 165, 38); doc.rect(0, 64, W, 3, "F");
+      doc.setTextColor(224, 165, 38); doc.setFontSize(8.5); doc.text("NATIONAL MALARIA ELIMINATION PROGRAMME (NMEP) · SLDP PILOT", 36, 24);
+      doc.setTextColor(255, 255, 255); doc.setFontSize(15); doc.text(doc.splitTextToSize(Q.title, W - 72)[0], 36, 46);
+      doc.setTextColor(75, 88, 104); doc.setFontSize(9); let y = 86; meta.slice(1).forEach(x => { doc.text(doc.splitTextToSize(x, W - 72), 36, y); y += 13; });
+      doc.autoTable({ startY: y + 6, head: [Q.head], body: [...Q.body.map(r => r.map((v, i) => i ? qyFmt(v, Q.isRate) : v)), Q.total.map((v, i) => i ? qyFmt(v, Q.isRate) : v)],
+        styles: { fontSize: 8.5, cellPadding: 4, textColor: [29, 39, 51] }, headStyles: { fillColor: [15, 42, 68], textColor: 255 }, alternateRowStyles: { fillColor: [247, 249, 250] },
+        columnStyles: Object.fromEntries(Q.head.map((h, i) => [i, { halign: i ? "right" : "left" }])), margin: { left: 36, right: 36 },
+        didParseCell: d => { if (d.section === "body" && d.row.index === Q.body.length) { d.cell.styles.fontStyle = "bold"; d.cell.styles.fillColor = [234, 243, 242]; } } });
+      const pi = await chartPng(charts.chQuery);
+      if (pi) { const H = doc.internal.pageSize.getHeight(); let yy = doc.lastAutoTable.finalY + 18; let w = W - 72, h = w * pi.h / pi.w; if (h > H - 80) { h = H - 80; w = h * pi.w / pi.h; } if (yy + h > H - 30) { doc.addPage(); yy = 40; } doc.addImage(pi.jpg, "JPEG", 36, yy, w, h); }
+      const pages = doc.getNumberOfPages(); for (let i = 1; i <= pages; i++) { doc.setPage(i); doc.setFontSize(7.5); doc.setTextColor(138, 148, 166); doc.text(`Page ${i} of ${pages} · ${DASHBOARD_LINK}`, 36, doc.internal.pageSize.getHeight() - 16); }
+      doc.save(qyFile("pdf"));
+    }
+  } catch (e) { alertBox("The download could not be prepared: " + e.message + ". Check the internet connection and try again."); }
+}
+const DASHBOARD_LINK = "https://kingsley-amg.github.io/sldp-dashboard/";
+function alertBox(msg) { const h = $("qyHint"); h.textContent = msg; h.style.color = css("--critical"); setTimeout(() => { h.style.color = ""; renderQuery(); }, 6000); }
+
 const RENDER = { overview: renderOverview, enrolment: renderEnrolment, cascade: renderCascade, dosing: renderDosing, followup: renderFollowup, safety: renderSafety,
-  spont: renderSpont, analysis: renderAnalysis, quality: renderQuality, queue: renderQueue, methods: () => {} };
+  spont: renderSpont, analysis: renderAnalysis, quality: renderQuality, queue: renderQueue, query: renderQuery, methods: () => {} };
 let current = "overview";
 function renderCurrent() {
   const fs = selectedFacilities(); const n = [...fs].filter(x => x !== "unknown").length;
   $("scope").textContent = current === "analysis" ? "Filters do not apply to the statistical analysis" : `${n} of ${D.facilities.code.length - 1} facilities · ${$("fPeriod").selectedOptions[0].text.toLowerCase()}`;
-  $("filters").style.display = ["methods", "analysis"].includes(current) ? "none" : "";
+  $("filters").style.display = ["methods", "analysis", "query"].includes(current) ? "none" : "";
   $("fPeriod").disabled = current === "queue";
   try { RENDER[current](); } catch (e) { console.error(e); }
   requestAnimationFrame(() => Object.values(charts).forEach(c => c.resize()));
