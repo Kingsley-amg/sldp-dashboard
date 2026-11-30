@@ -210,11 +210,28 @@ if (nzchar(EXPORT_DIR)) tryCatch(local({
     "  vis  <- read_csv('03_visits.csv');    ae  <- read_csv('04_adverse_events.csv')",
     "  full <- cem |> left_join(pts, by = 'patient_id', suffix = c('', '_form1'))")
 
+  # Free-text answers can contain a phone number or a name typed by staff: blank those parts in the de-identified set
+  PHONE_RX <- "\\+?233[0-9]{9}|\\b0[235][0-9]{8}\\b"
+  pat_names <- unique(na.omit(c(reg$first_name, reg$last_name, reg$caregiver_name, reg$alt_contact_name)))
+  pat_names <- unique(unlist(strsplit(stringr::str_squish(pat_names), " "))); pat_names <- pat_names[nchar(pat_names) >= 3]
+  NAME_RX <- if (length(pat_names)) paste0("\\b(", paste(stringr::str_replace_all(pat_names, "([.|()\\^{}+$*?\\[\\]\\\\])", "\\\\\\1"), collapse = "|"), ")\\b") else NULL
+  scrub <- function(df, fname) {
+    for (c in names(df)) {
+      if (!is.character(df[[c]]) || c %in% c("patient_id", "event_id", "facility", "facility_name", "district_name")) next
+      x <- df[[c]]; n0 <- sum(grepl(PHONE_RX, x, perl = TRUE))
+      x <- gsub(PHONE_RX, "[phone removed]", x, perl = TRUE)
+      n1 <- 0; if (!is.null(NAME_RX)) { n1 <- sum(grepl(NAME_RX, x, perl = TRUE)); x <- gsub(NAME_RX, "[name removed]", x, perl = TRUE) }
+      if (n0 + n1) log_msg("export: de-identified ", fname, " / ", c, ": ", n0, " phone and ", n1, " name mention(s) blanked")
+      df[[c]] <- x
+    }
+    df
+  }
+
   write_set <- function(dir, deid) {
     unlink(dir, recursive = TRUE); dir.create(dir, recursive = TRUE, showWarnings = FALSE)
     for (fname in names(files)) {
       df <- files[[fname]][[1]]
-      if (deid) df <- df[, !grepl(ID_PATTERN, names(df), ignore.case = TRUE), drop = FALSE]
+      if (deid) df <- scrub(df[, !grepl(ID_PATTERN, names(df), ignore.case = TRUE), drop = FALSE], fname)
       utils::write.csv(df, file.path(dir, fname), row.names = FALSE, na = "", fileEncoding = "UTF-8")
     }
     cb_out <- if (deid) cbk |> filter(!grepl(ID_PATTERN, variable, ignore.case = TRUE)) else cbk
@@ -227,7 +244,7 @@ if (nzchar(EXPORT_DIR)) tryCatch(local({
   # Safety check: the de-identified set must not contain a name or a phone number
   dtxt <- paste(unlist(lapply(list.files(file.path(EXPORT_DIR, "deidentified"), full.names = TRUE), readLines, warn = FALSE)), collapse = "\n")
   nm <- unique(na.omit(c(reg$first_name, reg$last_name))); nm <- nm[nchar(nm) >= 3]
-  bad <- grepl("\\+?233[0-9]{9}|\\b0[235][0-9]{8}\\b", dtxt) || any(vapply(nm, function(n) grepl(paste0("(^|,|\")", n, "(,|\"|$)"), dtxt), logical(1)))
+  bad <- grepl(PHONE_RX, dtxt, perl = TRUE) || any(vapply(nm, function(n) grepl(paste0("(^|,|\")", n, "(,|\"|$)"), dtxt), logical(1)))
   if (bad) { unlink(file.path(EXPORT_DIR, "deidentified"), recursive = TRUE); stop("A name or phone number was found in the de-identified export; not publishing it.") }
   log_msg("export: ", nrow(patients), " patients, ", nrow(participants), " CEM participants, ", nrow(visits_out), " visits, ", nrow(events_out), " events")
 }), error = function(e) {
