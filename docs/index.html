@@ -46,6 +46,10 @@ header{background:var(--head);color:var(--head-ink);padding:28px 32px 0}
 .eyebrow{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:#e3b796;margin:0 0 6px}
 h1{font-family:"Source Serif 4",Georgia,serif;font-weight:600;font-size:30px;line-height:1.15;margin:0}
 .sub{color:var(--head-ink-2);margin:6px 0 0;font-size:14px}
+.hreports{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.hbtn{font:600 13px "IBM Plex Sans",sans-serif;text-decoration:none;color:var(--head-ink);border:1px solid rgba(255,255,255,.35);border-radius:8px;padding:7px 14px;background:rgba(255,255,255,.06)}
+.hbtn:hover{background:rgba(255,255,255,.14)} .hbtn.primary{background:#E0A526;border-color:#E0A526;color:#0F2A44}
+@media print{.hreports{display:none}}
 .meta{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:12px;font-size:13px;color:var(--head-ink-2)}
 .meta b{color:var(--head-ink);font-weight:500}
 nav{display:flex;flex-wrap:wrap;gap:2px 2px;margin-top:20px}
@@ -161,6 +165,8 @@ tr.click:hover td{background:var(--callout)}
     <h1>SLDP Pilot Monitoring Dashboard</h1>
     <p class="sub">Patient Register (Form 1), CEM Form Days 0 to 28 (Form 2) and ADR/SAE reports for patients not enrolled in CEM (Form 3) · Developed by Kingsley Amegah, Data Scientist / Health Data Specialist</p>
     <div class="meta" id="meta"></div>
+    <div class="hreports"><a class="hbtn primary" id="reportBtn" href="data/report.pdf" target="_blank" rel="noopener" title="The NMEP SLDP Pilot Monitoring Report for the whole pilot, as a PDF. Rebuilt every hour.">Download the full report (PDF)</a>
+      <a class="hbtn" id="summaryBtn" href="data/summary.html" target="_blank" rel="noopener" title="One-page summary of the last complete week, for the whole pilot. Print it or save it as a PDF.">Weekly summary</a></div>
     <nav role="tablist" id="tabs">
       <button role="tab" data-tab="overview" aria-selected="true">Overview</button>
       <button role="tab" data-tab="enrolment">Enrolment vs targets</button>
@@ -189,8 +195,6 @@ tr.click:hover td{background:var(--callout)}
   <label>Site type<select id="fSite"><option value="all">All sites</option><option value="cem">CEM sites</option><option value="non">Non-CEM sites</option></select></label>
   <button class="btn" id="fReset">Reset filters</button>
   <button class="btn" id="themeBtn" title="Switch light or dark">Light / dark</button>
-  <a class="btn" id="reportBtn" href="data/report.pdf" target="_blank" rel="noopener" title="The NMEP SLDP Pilot Monitoring Report for the whole pilot, as a PDF. Rebuilt every hour.">Full report (PDF)</a>
-  <a class="btn" id="summaryBtn" href="data/summary.html" target="_blank" rel="noopener" title="One-page summary of the last complete week, for the whole pilot. Print it or save it as a PDF.">Weekly summary</a>
   <span class="scope" id="scope"></span>
 </div>
 
