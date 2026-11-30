@@ -55,7 +55,13 @@ reg_cube <- r |> mutate(el_ = eligible, pf_ = pf, dot_ = dot) |> group_by(f, w, 
   summarise(registered = n(), tested = sum(test_done %in% "yes"), pf = sum(pf_), eligible = sum(el_), act = sum(el_ & act_given),
             accepted = sum(el_ & act_given & pq_accepted %in% "yes"), given = sum(sldp_given), cem_offered = sum(sldp_given & cem_site),
             enrolled = sum(cem_in), dose_ok = sum(dose_ok), dose_flag = sum(sldp_given & dose_flag %in% "yes"), dot = sum(sldp_given & dot_ %in% "yes"), dot_no = sum(sldp_given & dot_ %in% "no"), dot_nr = sum(sldp_given & !dot_ %in% c("yes", "no")), given_screened = sum(sldp_given & el_ & pf_),
-            counselled = sum(sldp_given & counselled %in% "yes"), .groups = "drop")
+            counselled = sum(sldp_given & counselled %in% "yes"),
+            # dosing quality (Form 1, section F)
+            with_act = sum(sldp_given & dot_ %in% "yes" & pq_with_act %in% "yes"), with_act_n = sum(sldp_given & dot_ %in% "yes" & pq_with_act %in% c("yes", "no")),
+            same_day = sum(sldp_given & !is.na(pq_date) & !is.na(registration_date) & pq_date == registration_date), pq_dated = sum(sldp_given & !is.na(pq_date)),
+            vomit = sum(sldp_given & vomit30 %in% "yes"), vomit_n = sum(sldp_given & vomit30 %in% c("yes", "no")),
+            redosed = sum(sldp_given & vomit30 %in% "yes" & dose_repeated %in% "yes"),
+            card = sum(cem_in & cem_card_done %in% "yes"), .groups = "drop")
 not_elig <- r |> filter(!eligible) |> count(f, w, reason = not_elig_reason, name = "n")
 refusal  <- r |> filter(pq_accepted %in% "no") |> select(f, w, pq_not_given_reasons) |> tidyr::separate_rows(pq_not_given_reasons, sep = " ") |>
   mutate(reason = coalesce(lbl("registration", "refusal", pq_not_given_reasons), "Not recorded")) |> count(f, w, reason, name = "n")
@@ -103,6 +109,23 @@ exits_cube <- cohort |> left_join(ltfu_flag, by = "patient_id") |>
 consent_cube <- reg |> filter(cem_in) |> left_join(d0v |> select(patient_id, consent_d0), by = "patient_id") |>
   count(f = known_fac(facility), consent = recode(coalesce(consent_d0, "none"), yes = "Consented", no = "Declined at Day 0", none = "No Day 0 form yet"), name = "n")
 
+# Day 3 repeat parasite test (treatment response)
+d3par <- visits |> filter(visit == "d3", done, g_repeat_test %in% "yes") |>
+  mutate(f = known_fac(facility), w = wk(visit_date), pos = g_rdt %in% "pf_pos" | g_species %in% c("pf", "mixed")) |>
+  group_by(f, w) |> summarise(tested = n(), pos = sum(pos), .groups = "drop")
+# Day 28 cohort outcome: participants whose Day 28 window has closed
+d28_cube <- visit_status |> filter(visit == "d28", !is.na(day0), TODAY > window_end) |> left_join(ltfu_flag, by = "patient_id") |>
+  mutate(f = known_fac(facility),
+         outcome = case_when(done ~ "Completed Day 28", exit_status %in% "died" ~ "Died", exit_status %in% "withdrawn" ~ "Withdrew",
+                             exit_status %in% "lost" | coalesce(ltfu, FALSE) ~ "Lost to follow-up", TRUE ~ "Day 28 not done")) |>
+  count(f, w = wk(day0), outcome, name = "n")
+# Time from primaquine (Day 0) to the Day 0 CEM form
+d0lag <- cohort |> left_join(attempts |> filter(visit == "d0") |> select(patient_id, d0_form = done_date), by = "patient_id") |>
+  mutate(f = known_fac(facility), lag = as.numeric(d0_form - day0),
+         lag = case_when(is.na(day0) ~ "No Day 0 date", is.na(lag) ~ "No Day 0 form yet", lag <= 0 ~ "Same day", lag <= 1 ~ "1 day",
+                         lag <= 3 ~ "2-3 days", lag <= 7 ~ "4-7 days", TRUE ~ "Over 7 days")) |>
+  count(f, w = wk(day0), lag, name = "n")
+
 # ============================================================================
 # 3. Safety (CEM events, Form 2) and spontaneous reports (Form 3)
 # ============================================================================
@@ -127,6 +150,16 @@ spont <- adr |> filter(report_type %in% "new") |>
   count(f = known_fac(facility), through = recode(coalesce(reported_through, "unknown"), cem_site_not_enrolled = "CEM site, not enrolled in CEM", cem_declined_d0 = "CEM site, declined CEM at Day 0",
                                                   non_cem = "Non-CEM facility", unknown = "Not recorded"), name = "n")
 # Safety cohort cube: lets the page recompute incidence and Hb by subgroup under any filter
+# Haemolysis warning signs after primaquine, by G6PD status (one row per participant group)
+haem_sign_pat <- visits |> group_by(patient_id) |>
+  summarise(dark = any(yes(g_dark_urine) | yes(h_dark_urine) | yes(u_dark_urine)), jaund = any(yes(g_jaundice) | yes(h_jaundice) | yes(u_jaundice)),
+            pallor = any(yes(g_pallor) | yes(h_pallor) | yes(u_pallor)), .groups = "drop")
+haem_cube <- cohort |> left_join(haem_sign_pat, by = "patient_id") |>
+  mutate(f = known_fac(facility), g6 = coalesce(chr(g6pd_grp), "Not recorded"), across(c(dark, jaund, pallor), ~ coalesce(.x, FALSE)),
+         any_ = hb_drop | dark | jaund | pallor | coalesce(haem_event, FALSE)) |>
+  group_by(f, g6) |>
+  summarise(n = n(), hb_pairs = sum(!is.na(hb_change)), any_sign = sum(any_), dark = sum(dark), jaund = sum(jaund), pallor = sum(pallor),
+            hb_drop = sum(hb_drop), .groups = "drop")
 safety_cube <- cohort |> mutate(f = known_fac(facility), age = coalesce(chr(age_group), "Not recorded"), hbg = coalesce(chr(hb_grade_d0), "No Day 0 Hb"),
                                 g6 = coalesce(chr(g6pd_grp), "Not recorded"), sex = coalesce(sex, "unknown")) |>
   group_by(f, age, sex, hbg, g6) |>
@@ -233,7 +266,7 @@ out <- list(
   facilities = cols(facilities),
   reg = cols(reg_cube), not_elig = cols(not_elig), refusal = cols(refusal), dot_reason = cols(dot_reason), not_disp = cols(not_disp), tests = cols(tests), act = cols(act_cube),
   dose_basis = cols(dose_basis), dose_band = cols(dose_band), mgkg_hist = cols(mgkg_hist), enrol_day = cols(enrol_day),
-  fu = cols(fu_cube), workload = cols(workload), fu_time = cols(fu_time), overdue_age = cols(overdue_age), calls = cols(calls), attempts = cols(attempts_needed),
+  fu = cols(fu_cube), workload = cols(workload), d3par = cols(d3par), d28 = cols(d28_cube), d0lag = cols(d0lag), haem = cols(haem_cube), fu_time = cols(fu_time), overdue_age = cols(overdue_age), calls = cols(calls), attempts = cols(attempts_needed),
   contacts_week = cols(contacts_week), exits = cols(exits_cube), consent = cols(consent_cube),
   ev = cols(ev_cube), ev_signs = cols(ev_signs), ev_crit = cols(ev_crit), ev_timely = cols(ev_timely), ev_onset = cols(ev_onset), ev_open = cols(ev_open),
   spont = cols(spont), exposure = cols(exposure_cube), safety = cols(safety_cube), hb_hist = cols(hb_hist), hb_grades = cols(hb_grades), symptoms = cols(symptoms),

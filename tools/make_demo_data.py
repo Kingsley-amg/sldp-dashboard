@@ -205,6 +205,9 @@ for i in range(a.n):
             dot="yes" if R.random() < 0.9 else "no", with_food_ans="yes", vomit30="no",
             pq_datetime=pqdt.strftime("%Y-%m-%dT%H:%M:00.000+00:00"), pq_date=rdate.isoformat(), counselled="yes",
             other_meds_any="yes" if R.random() < 0.25 else "no")
+        if rec.get(P1["dot"]) == "yes":
+            vm = "yes" if R.random() < 0.04 else "no"
+            put(rec, P1, pq_with_act="yes" if R.random() < 0.85 else "no", vomit30=vm, dose_repeated=("yes" if R.random() < 0.7 else "no") if vm == "yes" else None)
         if rec.get(P1["dot"]) == "no":
             put(rec, P1, dot_reasons=R.choice(["side_effects", "eat_first", "not_usual", "timing", "eat_first timing", "not_comfortable"]))
     enrolled = given and cem_site and R.random() < 0.9

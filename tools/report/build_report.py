@@ -14,6 +14,7 @@ from collections import defaultdict
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+import matplotlib.ticker
 from matplotlib import font_manager
 from weasyprint import HTML
 
@@ -123,6 +124,42 @@ class Report:
         n["expected"] = round(sum(min(f.get("target_total") or 0, (f.get("target_month") or 0) * months) for f in cem))
         return n
 
+    def quality(self, n):
+        R = self.reg; g = lambda k: S(R, k)
+        hm, d3, d28, at, lg, sf = self.F("haem"), self.F("d3par"), self.F("d28"), self.F("attempts"), self.F("d0lag"), self.F("safety")
+        sae = [r for r in self.F("ev") if r["serious"]]
+        cov = lambda key, val: (S([r for r in R if r.get(key) == val], "given"), S([r for r in R if r.get(key) == val], "pf"))
+        Q = [("Safety", "Haemolysis warning signs after primaquine", S(hm, "any_sign"), S(hm), None, "lt", f"{S(hm, 'hb_drop')} Hb fall, {S(hm, 'dark')} dark urine, {S(hm, 'jaund')} jaundice, {S(hm, 'pallor')} pallor"),
+             ("Safety", "Participants with an adverse event (per 1,000)", S(sf, "ae"), S(sf), None, "per", "CEM participants with at least one event"),
+             ("Safety", "Serious events reported within 7 days", S(sae, f=lambda r: r["on_time"]), S(sae), 100, "eq", ""),
+             ("Dosing", "Primaquine taken with the first ACT dose", g("with_act"), g("with_act_n"), 95, "gt", "among observed doses"),
+             ("Dosing", "Primaquine given on the day of diagnosis", g("same_day"), g("pq_dated"), 95, "gt", ""),
+             ("Dosing", "Vomited within 30 minutes of the dose", g("vomit"), g("vomit_n"), None, "lt", ""),
+             ("Dosing", "Vomited doses that were repeated", g("redosed"), g("vomit"), 100, "eq", ""),
+             ("Equity", "SLDP coverage, children under 5", *cov("age", "Under 5"), 80, "gt", ""),
+             ("Equity", "SLDP coverage, children 5 to 14", *cov("age", "5-14"), 80, "gt", ""),
+             ("Equity", "SLDP coverage, females", *cov("sex", "female"), 80, "gt", ""),
+             ("Equity", "SLDP coverage, males", *cov("sex", "male"), 80, "gt", ""),
+             ("Follow-up", "Day 3 repeat test still P. falciparum positive", S(d3, "pos"), S(d3, "tested"), 10, "lt", ""),
+             ("Follow-up", "Day 28 follow-up completed", S(d28, f=lambda r: r["outcome"] == "Completed Day 28"), S(d28), 90, "gt", "closed Day 28 windows"),
+             ("Follow-up", "Lost to follow-up by Day 28", S(d28, f=lambda r: r["outcome"] == "Lost to follow-up"), S(d28), 10, "lt", ""),
+             ("Follow-up", "Phone contacts reached on the first call", S(at, f=lambda r: r["tries"] == 1 and r["reached"]), S(at), 80, "gt", "Day 7, 14 and 28 calls"),
+             ("Follow-up", "Day 0 CEM form within 1 day of primaquine", S(lg, f=lambda r: r["lag"] in ("Same day", "1 day")), S(lg, f=lambda r: r["lag"] != "No Day 0 date"), 90, "gt", ""),
+             ("Follow-up", "CEM card issued to enrolled patients", g("card"), g("enrolled"), 100, "eq", "")]
+        out = []
+        for area, ind, x, N, b, kind, note in Q:
+            v = pct(x, N)
+            if v is None: st = "No data"
+            elif b is None: st = "Monitor"
+            elif N < 30 and not (kind == "eq" and x < N) and not (kind == "lt" and v >= b): st = "Too early"
+            elif kind == "lt": st = "Met" if v < b else "Not met"
+            elif kind == "eq": st = "Met" if v >= 100 else ("Close" if v >= 95 else "Not met")
+            else: st = "Met" if v >= b else ("Close" if v >= b - 10 else "Not met")
+            val = "–" if v is None else (f"{1000 * x / N:.0f}" if kind == "per" else fp(v))
+            bench = "–" if b is None else ("below " if kind == "lt" else "" if kind == "eq" else "at least ") + f"{b}%"
+            out.append(dict(area=area, ind=ind, x=x, N=N, v=v, val=val, bench=bench, st=st, note=note, b=b, kind=kind))
+        return out
+
     def week(self, w):
         R = [r for r in self.reg if r.get("w") == w]; g = lambda k: S(R, k)
         cw = [r for r in self.F("contacts_week") if r.get("w") == w]; ev = [r for r in self.F("ev") if r.get("w") == w]
@@ -156,6 +193,45 @@ class Report:
 
 
 # ---------------------------------------------------------------- charts
+def chart_quality(Q):
+    P = [q for q in Q if q["v"] is not None and q["kind"] in ("gt", "eq", "lt") and q["b"] is not None]
+    if not P: return None
+    fig, ax = plt.subplots(figsize=(7.2, 0.45 + 0.42 * len(P)))
+    col = {"Met": GOOD, "Close": WARN, "Not met": BAD, "Too early": SKY}
+    for i, q in enumerate(P[::-1]):
+        ax.barh(i, 100, color="#EEF1F4", height=0.56, zorder=2); ax.barh(i, q["v"], color=col.get(q["st"], NEUTRAL), height=0.56, zorder=3)
+        ax.plot([q["b"], q["b"]], [i - 0.36, i + 0.36], color=INK, lw=1.6, zorder=4); ax.text(101.5, i, fp(q["v"]), va="center", fontsize=8, color=INK, fontweight="semibold")
+    ax.set_yticks(range(len(P))); ax.set_yticklabels([q["ind"] for q in P[::-1]], fontsize=7.8); ax.set_xlim(0, 112)
+    ax.set_xticks([0, 20, 40, 60, 80, 100]); ax.set_xticklabels(["0", "20", "40", "60", "80", "100%"]); ax.grid(axis="y", visible=False)
+    return svg(fig)
+
+def chart_cov_agesex(rep):
+    R = rep.reg; ages = ["Under 5", "5-14", "15 and over"]
+    if not S(R, "pf"): return None
+    fig, ax = plt.subplots(figsize=(7.2, 2.3)); w = 0.36
+    for j, (sx, lab, c) in enumerate((("female", "Female", "#8B5CC7"), ("male", "Male", TEAL))):
+        vals = []
+        for a in ages:
+            X = [r for r in R if r.get("age") == a and r.get("sex") == sx]; vals.append(pct(S(X, "given"), S(X, "pf")))
+        b = ax.bar([i + (j - 0.5) * w for i in range(3)], [v or 0 for v in vals], w, label=lab, color=c, zorder=3)
+        ax.bar_label(b, labels=[fp(v, 0) if v is not None else "n/a" for v in vals], fontsize=7.5, color=INK2, padding=2)
+    ax.axhline(80, ls="--", color=GREY, lw=1.2); ax.text(2.55, 81.5, "80% target", fontsize=7.5, color=INK2, ha="right")
+    ax.set_xticks(range(3)); ax.set_xticklabels(["Under 5", "5 to 14", "15 and over"]); ax.set_ylim(0, 112); ax.set_yticks([0, 20, 40, 60, 80, 100])
+    ax.set_yticklabels(["0", "20", "40", "60", "80", "100%"]); ax.legend(loc="upper left", ncol=2, bbox_to_anchor=(0, 1.18)); ax.grid(axis="x", visible=False)
+    return svg(fig)
+
+def chart_g6pd(rep):
+    hm = rep.F("haem"); gs = [g for g in ("Normal", "Deficient", "Unknown / not tested", "Not recorded") if any(r["g6"] == g for r in hm)]
+    if not gs: return None
+    sig = [("any_sign", "Any warning sign", CORAL), ("hb_drop", "Hb fall of 2 g/dL or more", GOLD), ("dark", "Dark urine", "#8B5CC7"), ("jaund", "Jaundice", SEA), ("pallor", "Pallor", SKY)]
+    fig, ax = plt.subplots(figsize=(7.2, 2.4)); w = 0.15
+    for j, (k, lab, c) in enumerate(sig):
+        vals = [pct(S([r for r in hm if r["g6"] == g], k), S([r for r in hm if r["g6"] == g])) or 0 for g in gs]
+        ax.bar([i + (j - 2) * w for i in range(len(gs))], vals, w, label=lab, color=c, zorder=3)
+    ax.set_xticks(range(len(gs))); ax.set_xticklabels([f"{g}\n(n = {S([r for r in hm if r['g6'] == g])})" for g in gs], fontsize=8)
+    ax.yaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda v, _: f"{v:.0f}%")); ax.legend(loc="upper left", ncol=5, bbox_to_anchor=(0, 1.2), fontsize=7.3); ax.grid(axis="x", visible=False)
+    return svg(fig)
+
 def chart_weekly(rep):
     R = rep.reg; ws = sorted({r["w"] for r in R if r.get("w")})
     if not ws: return None
@@ -164,7 +240,9 @@ def chart_weekly(rep):
         vals = [S([r for r in R if r["w"] == wk], k) for wk in ws]
         b = ax.bar([j + (i - 1) * w for j in x], vals, w, label=lab, color=c, zorder=3)
         ax.bar_label(b, labels=[str(v) if v else "" for v in vals], fontsize=7.5, color=INK2, padding=2)
-    ax.set_xticks(list(x)); ax.set_xticklabels([f"Week of {dshort(wk)}" for wk in ws]); ax.yaxis.get_major_locator().set_params(integer=True)
+    ax.set_xticks(list(x)); ax.set_xticklabels([f"Week of {dshort(wk)}" if len(ws) <= 4 else dshort(wk) for wk in ws], rotation=0 if len(ws) <= 8 else 45, ha="center" if len(ws) <= 8 else "right")
+    if len(ws) > 4: ax.set_xlabel("Week starting (Monday)")
+    ax.yaxis.get_major_locator().set_params(integer=True)
     ax.legend(loc="upper left", ncol=3, bbox_to_anchor=(0, 1.16)); ax.grid(axis="x", visible=False)
     return svg(fig)
 
@@ -282,7 +360,7 @@ def narrative(rep, n, T, w1, w0):
         f"against the target of more than 80% of P. falciparum cases.",
         (f"The weakest indicator is direct observation of the dose. Only {fn(n['dot'])} of the {fn(n['giv'])} doses ({fp(dotp)}) were swallowed in front of the officer, "
          f"well below the 95% target. Every one of the {fn(n['dot_no'])} unobserved doses had a reason recorded, so this is a practice issue rather than a recording gap; "
-         f"the most common reason is set out in Section 3." if n["giv"] and dotp is not None and dotp < 95 and n["dot_no"] and not n["dot_nr"] else
+         f"the most common reason is set out in Section 4." if n["giv"] and dotp is not None and dotp < 95 and n["dot_no"] and not n["dot_nr"] else
          f"Direct observation of the dose is below target: {fn(n['dot'])} of {fn(n['giv'])} doses ({fp(dotp)}) were observed, {fn(n['dot_no'])} were not and {fn(n['dot_nr'])} {plural(n['dot_nr'], 'has', 'have')} no answer recorded." if n["giv"] and dotp is not None and dotp < 95 else
          f"Direct observation of the dose stands at {fp(dotp)} of doses given." if n["giv"] else
          "No primaquine doses have been recorded yet, so dosing indicators cannot be assessed."),
@@ -305,7 +383,7 @@ def narrative(rep, n, T, w1, w0):
                  f"and {fn(a['contacts'])} CEM {plural(a['contacts'], 'contact was', 'contacts were')} completed. Facilities submitted {fn(a['subs'])} forms, against {fn(b['subs'])} the week before.")
     return P, a, b
 
-def actions(rep, n):
+def actions(rep, n, Q=()):
     A = []
     if n["no_d0"]:
         sites = sorted({rep.label.get(r["f"], r["f"]) for r in rep.F("consent") if r["consent"] == "No Day 0 form yet"})
@@ -335,6 +413,21 @@ def actions(rep, n):
                   "Review with each CEM site why eligible patients given primaquine are not being enrolled, and agree a weekly enrolment number.", "Pilot coordinator"))
     if n["dq"]:
         A.append(("Open data-quality issues", f"{n['dq']} {plural(n['dq'], 'record')} flagged", "Open the Data quality tab, fix each record in Kobo and confirm the flag clears at the next hourly update.", "Data manager"))
+    qa = {"Primaquine taken with the first ACT dose": ("Give primaquine with the first ACT dose", "Remind dispensers that SLDP is swallowed together with the first ACT dose, in front of the officer.", "Facility in-charge"),
+          "Primaquine given on the day of diagnosis": ("Primaquine not given on the day of diagnosis", "Check stock and dispensing practice at the facilities concerned; SLDP should be given at the same visit as the ACT.", "Facility in-charge"),
+          "Vomited doses that were repeated": ("Vomited doses not repeated", "Re-brief staff: if the patient vomits within 30 minutes, repeat the dose and record it in F7b.", "Facility in-charge"),
+          "SLDP coverage, children under 5": ("Low coverage in children under 5", "Check that the paediatric tablet fraction is available and that caregivers are counselled on the benefit.", "District focal person"),
+          "SLDP coverage, children 5 to 14": ("Low coverage in children 5 to 14", "Review refusal reasons for this age group with the facilities and adjust counselling.", "District focal person"),
+          "Day 3 repeat test still P. falciparum positive": ("Day 3 parasite positivity above 10%", "Review each positive case for ACT adherence and dosing; report a possible treatment failure to the programme.", "Clinical lead"),
+          "Day 28 follow-up completed": ("Day 28 completion below 90%", "Prioritise Day 28 calls in the Patient queue and use the alternative contact or caregiver numbers.", "CEM team"),
+          "Lost to follow-up by Day 28": ("Loss to follow-up above 10%", "Check phone numbers at enrolment and record an alternative contact for every participant.", "CEM focal person"),
+          "Phone contacts reached on the first call": ("Many calls needed to reach participants", "Confirm the phone number by calling it at enrolment, before the patient leaves.", "CEM team"),
+          "Day 0 CEM form within 1 day of primaquine": ("Day 0 CEM forms entered late", "Complete the Day 0 CEM form at the same visit as primaquine, while the patient is still at the facility.", "CEM focal person"),
+          "CEM card issued to enrolled patients": ("CEM cards not issued", "Write the SLDP ID on a CEM card for every enrolled patient and record it in G2e.", "Facility in-charge"),
+          "Serious events reported within 7 days": ("Serious events reported late", "Report every serious adverse event to the CEM focal person within 7 days of onset, as the FDA requires.", "Clinical lead")}
+    for q in Q:
+        if q["st"] in ("Not met", "Close") and q["ind"] in qa:
+            t, rec, who = qa[q["ind"]]; A.append((t, f"{q['val']} ({fn(q['x'])} of {fn(q['N'])}); benchmark {q['bench']}", rec, who))
     if not A:
         A.append(("No outstanding issues", "All indicators within expected ranges", "Continue routine supervision.", "All teams"))
     return A
@@ -395,6 +488,7 @@ table.t td{padding:4.5pt 6pt;border-bottom:.5pt solid #E3E8EC;vertical-align:top
 table.t tr:nth-child(even) td{background:#F7F9FA}
 table.t td.r,table.t th.r{text-align:right;white-space:nowrap} table.t tr{break-inside:avoid}
 table.t td:first-child{min-width:34mm}
+table.t.sm{font-size:7.6pt} table.t.sm th{font-size:7.3pt;padding:4pt 4pt} table.t.sm td{padding:4pt 4pt} table.t.sm td:first-child{min-width:28mm}
 table.t tr.tot td{font-weight:600;background:#EAF3F2;border-top:1pt solid #0E7C7B}
 .pill{display:inline-block;padding:1pt 6pt;border-radius:8pt;font:600 7.4pt Inter;color:#fff;white-space:nowrap}
 .Met,.On-track,.Reporting{background:#2E8B57}.Close,.Quiet{background:#D98E04}.Not-met,.Behind{background:#C0392B}.Too-early{background:#7FB7E0;color:#0F2A44}.No-data,.Never-reported{background:#C9D1D9;color:#1D2733}
@@ -428,8 +522,8 @@ def fig(src, num, title, text):
 
 
 def build(D, code=None):
-    rep = Report(D, code); n = rep.nums(); T = rep.targets(n)
-    P, wa, wb = narrative(rep, n, T, rep.w1, rep.w0); A = actions(rep, n)
+    rep = Report(D, code); n = rep.nums(); T = rep.targets(n); Q = rep.quality(n)
+    P, wa, wb = narrative(rep, n, T, rep.w1, rep.w0); A = actions(rep, n, Q)
     gen = dt.datetime.now(dt.timezone.utc).strftime("%d %B %Y, %H:%M GMT")
     wk_end = (d_(rep.w1) + dt.timedelta(days=6)).isoformat()
     met = sum(t["st"] in ("Met", "On track") for t in T); behind = [t["ind"] for t in T if t["st"] in ("Not met", "Behind")]
@@ -455,7 +549,7 @@ def build(D, code=None):
 
     # Section 1
     s1 = f"""<h2><span class="num">1</span>Executive summary</h2>
-<p class="lead">{met} of {len(T)} pilot indicators are met or on track{f', {early} are too early to judge' if early else ''}{', and ' + str(len(behind)) + ' need attention' if behind else ''}.</p>
+<p class="lead">{met} of {len(T)} pilot indicators are met or on track{f', {early} are too early to judge' if early else ''}{', and ' + str(len(behind)) + ' need attention' if behind else ''}. Of the {sum(q['b'] is not None for q in Q)} programme quality indicators with a benchmark, {sum(q['st'] == 'Met' for q in Q)} are met and {sum(q['st'] in ('Not met', 'Close') for q in Q)} are below it.</p>
 {''.join(f'<p>{x}</p>' for x in P['summary'])}
 <h3>The reporting week at a glance</h3><p>{P['week']}</p>
 """ + table(["Measure", f"Week of {dshort(rep.w1)}", f"Week of {dshort(rep.w0)}", "Change"], [
@@ -474,7 +568,16 @@ def build(D, code=None):
         + '<p class="small"><b>Table 2.</b> Pilot indicators since the start of the pilot. CEM enrolment is compared with the number expected by today: each CEM site\'s monthly target multiplied by the months elapsed.</p>' \
         + fig(chart_targets(T), 2, "Indicators against their targets", "Each bar shows the proportion achieved; the black tick marks the target. Colours follow the status in Table 2. The serious adverse event rate is drawn as 100% minus the rate so that a longer bar is always better.")
 
-    # Section 3 enrolment and treatment
+    # Section 3 programme quality indicators
+    qnm = [q for q in Q if q["st"] in ("Not met", "Close")]
+    s2q = f"""<h2><span class="num">3</span>Programme quality indicators</h2>
+<p>Beyond the eight pilot targets, the dashboard tracks seventeen measures of dosing quality, equity of coverage, follow-up and safety. Their benchmarks are suggested for monitoring and are not official pilot targets. {('This week ' + str(len(qnm)) + ' of them fall below their benchmark: ' + '; '.join(q['ind'][0].lower() + q['ind'][1:] + ' (' + q['val'] + ')' for q in qnm[:5]) + ('.' if len(qnm) <= 5 else ', and others.')) if qnm else 'None of the indicators with a benchmark is currently below it.'} Indicators marked <i>Monitor</i> have no benchmark and are watched for change over time.</p>
+""" + table(["Area", "Indicator", "Value", "n / N", "Benchmark", "Status", "Note"],
+            [[esc(q["area"]), esc(q["ind"]), q["val"], f"{fn(q['x'])} / {fn(q['N'])}", esc(q["bench"]), pill(q["st"]), f'<span class="small">{esc(q["note"])}</span>'] for q in Q], right=(2, 3, 4)) \
+        + '<p class="small"><b>Table 3.</b> Programme quality indicators since the start of the pilot. The adverse event value is per 1,000 CEM participants.</p>' \
+        + fig(chart_quality(Q), 3, "Quality indicators against their benchmarks", "Bars show the proportion achieved and the black tick the suggested benchmark. For indicators where lower is better (Day 3 positivity, loss to follow-up) the bar should stay left of the tick.")
+
+    # Section 4 enrolment and treatment
     rs = defaultdict(int)
     for r in rep.F("dot_reason"): rs[r["reason"]] += r["n"]
     ne = defaultdict(int)
@@ -482,11 +585,16 @@ def build(D, code=None):
     rf = defaultdict(int)
     for r in rep.F("refusal"): rf[r["reason"]] += r["n"]
     top_dot = sorted(rs.items(), key=lambda x: -x[1])
-    s3 = f"""<h2><span class="num">3</span>Screening, treatment and dosing</h2>
-<p>Figure 3 follows patients from registration to CEM enrolment. Of the {fn(n['reg'])} registered, {fn(n['tested'])} were tested and {fn(n['pf'])} were positive for <i>P. falciparum</i>. {fn(n['pf'] - n['eli'])} {plural(n['pf'] - n['eli'], 'patient was', 'patients were')} excluded at the eligibility screen{(' (' + ', '.join(f'{k.lower()}: {v}' for k, v in sorted(ne.items(), key=lambda x: -x[1])) + ')') if ne else ''}. Among the {fn(n['eli'])} eligible, {fn(n['act'])} received an ACT, {fn(n['acc'])} accepted primaquine and {fn(n['giv'])} were given it{(f'; {sum(rf.values())} declined, giving reasons such as ' + '; '.join(f'“{k}”' for k in list(rf)[:2])) if rf else ''}.</p>
-{fig(chart_cascade(n), 3, "Treatment cascade", "Each bar is a subset of the bar above it; percentages are of all registered patients.")}
-<p>Every dose given matched one of the two dosing tables ({fn(n['dose_ok'])} of {fn(n['giv'])}) and {fn(n['couns'])} {plural(n['couns'], 'patient was', 'patients were')} counselled. Direct observation is the gap. {fn(n['dot'])} of {fn(n['giv'])} doses ({fp(pct(n['dot'], n['giv']))}) were taken in front of the officer{(f', and the reason most often given for not observing the dose was “{top_dot[0][0].lower()}” ({top_dot[0][1]} of {n["dot_no"]})' if top_dot else '')}. Because the reasons are about timing and food rather than refusal, they can be addressed at the dispensing point.</p>
-{fig(chart_dot(rep, n), 4, "Direct observation of the primaquine dose", "Left: share of doses observed, not observed and not recorded. Right: reasons recorded in Form 1 when the dose was not observed (more than one reason allowed).")}
+    qd = {q["ind"]: q for q in Q}
+    n_q = {"with_act": (S(rep.reg, "with_act"), S(rep.reg, "with_act_n")), "same_day": (S(rep.reg, "same_day"), S(rep.reg, "pq_dated")),
+           "vomit": (S(rep.reg, "vomit"), S(rep.reg, "vomit_n")), "redosed": (S(rep.reg, "redosed"), S(rep.reg, "vomit"))}
+    s3 = f"""<h2><span class="num">4</span>Screening, treatment and dosing</h2>
+<p>Figure 4 follows patients from registration to CEM enrolment. Of the {fn(n['reg'])} registered, {fn(n['tested'])} were tested and {fn(n['pf'])} were positive for <i>P. falciparum</i>. {fn(n['pf'] - n['eli'])} {plural(n['pf'] - n['eli'], 'patient was', 'patients were')} excluded at the eligibility screen{(' (' + ', '.join(f'{k.lower()}: {v}' for k, v in sorted(ne.items(), key=lambda x: -x[1])) + ')') if ne else ''}. Among the {fn(n['eli'])} eligible, {fn(n['act'])} received an ACT, {fn(n['acc'])} accepted primaquine and {fn(n['giv'])} were given it{(f'; {sum(rf.values())} declined, giving reasons such as ' + '; '.join(f'“{k}”' for k in list(rf)[:2])) if rf else ''}.</p>
+{fig(chart_cascade(n), 4, "Treatment cascade", "Each bar is a subset of the bar above it; percentages are of all registered patients.")}
+<p>Every dose given matched one of the two dosing tables ({fn(n['dose_ok'])} of {fn(n['giv'])}) and {fn(n['couns'])} {plural(n['couns'], 'patient was', 'patients were')} counselled. Direct observation is the gap. {fn(n['dot'])} of {fn(n['giv'])} doses ({fp(pct(n['dot'], n['giv']))}) were taken in front of the officer{(f', and the reason most often given for not observing the dose was “{top_dot[0][0].lower()}” ({top_dot[0][1]} of {n["dot_no"]})' if top_dot else '')}. Because the reasons are about timing and food rather than refusal, they can be addressed at the dispensing point. Among observed doses, {fn(n_q['with_act'][0])} of {fn(n_q['with_act'][1])} ({fp(pct(*n_q['with_act']))}) were swallowed with the first ACT dose, and {fn(n_q['same_day'][0])} of {fn(n_q['same_day'][1])} patients received primaquine on the day they were diagnosed. {fn(n_q['vomit'][0])} {plural(n_q['vomit'][0], 'patient', 'patients')} vomited within 30 minutes{(f", and the dose was repeated for {fn(n_q['redosed'][0])} of them" if n_q['vomit'][0] else '')}.</p>
+<p>Coverage should not depend on who the patient is. Figure 5 compares coverage across age groups and between females and males; lower coverage among females of childbearing age is expected where pregnancy or breastfeeding excluded them, but a gap among children points to dosing or acceptance problems with the paediatric fraction.</p>
+{fig(chart_cov_agesex(rep), 5, "SLDP coverage by age group and sex", "Patients given SLDP as a share of those with confirmed P. falciparum; dashed line: the 80% coverage target.")}
+{fig(chart_dot(rep, n), 6, "Direct observation of the primaquine dose", "Left: share of doses observed, not observed and not recorded. Right: reasons recorded in Form 1 when the dose was not observed (more than one reason allowed).")}
 """
     # Section 4 CEM
     sites = [f for f in rep.facs if f["cem_site"]]
@@ -506,28 +614,32 @@ def build(D, code=None):
     wl = rep.F("workload"); days7 = [(d_(rep.today) + dt.timedelta(days=i)).isoformat() for i in range(7)]
     wl_rows = [[esc(rep.label[c])] + [str(S(wl, f=lambda r, c=c, d=d: r["f"] == c and r["d"] == d) or "·") for d in ["overdue"] + days7]
                for c in sorted({r["f"] for r in wl}, key=lambda c: -S(wl, f=lambda r, c=c: r["f"] == c))]
-    s4 = f"""<h2><span class="num">4</span>Cohort event monitoring and follow-up</h2>
+    s4 = f"""<h2><span class="num">5</span>Cohort event monitoring and follow-up</h2>
 <p>CEM participants are seen in person on Day 0 and Day 3 and called on Days 7, 14 and 28. {fn(n['enr'])} {plural(n['enr'], 'patient has', 'patients have')} been enrolled in Form 1 so far. {fn(n['cons_y'])} {plural(n['cons_y'], 'has', 'have')} consented at a Day 0 visit{f' and {fn(n["no_d0"])} {plural(n["no_d0"], "has", "have")} no Day 0 form yet' if n['no_d0'] else ''}. Of the scheduled contacts that are now due, {fn(n['fu_done'])} of {fn(n['fu_due'])} ({fp(pct(n['fu_done'], n['fu_due']))}) have been completed. Today {fn(n['overdue'])} {plural(n['overdue'], 'contact is', 'contacts are')} overdue, {fn(n['due_now'])} {plural(n['due_now'], 'is', 'are')} due now and {fn(n['up7'])} fall due in the next seven days.</p>
 {f'<div class="callout warn"><p><b>Follow-up gap.</b> {fn(n["no_d0"])} enrolled {plural(n["no_d0"], "patient has", "patients have")} no Day 0 CEM form. Until the Day 0 visit is recorded the patient cannot enter the follow-up schedule, and later safety events may go unrecorded.</p></div>' if n['no_d0'] else ''}
-{fig(chart_followup(rep), 5, "Status of every scheduled CEM contact", "One bar per visit; each participant appears once in each bar. Missed means the visit was not done before the next one fell due.")}
+<p>Of the participants whose Day 28 window has closed, {qd['Day 28 follow-up completed']['val']} completed the Day 28 contact and {qd['Lost to follow-up by Day 28']['val']} were lost to follow-up. {qd['Phone contacts reached on the first call']['val']} of telephone contacts were reached on the first call, and {qd['Day 0 CEM form within 1 day of primaquine']['val']} of enrolled participants had their Day 0 CEM form within a day of primaquine. On the Day 3 repeat test, {qd['Day 3 repeat test still P. falciparum positive']['val']} were still positive for P. falciparum ({fn(qd['Day 3 repeat test still P. falciparum positive']['x'])} of {fn(qd['Day 3 repeat test still P. falciparum positive']['N'])}).</p>
+{fig(chart_followup(rep), 7, "Status of every scheduled CEM contact", "One bar per visit; each participant appears once in each bar. Missed means the visit was not done before the next one fell due.")}
 <h3>Enrolment against the protocol target</h3>
-<p>The protocol plans {fn(n['tgt'])} participants across the CEM sites over five months. With {n['months']:.1f} months elapsed since the pilot started, {fn(n['expected'])} would be expected by today; {fn(tot_e)} {plural(tot_e, 'has', 'have')} been enrolled. Table 3 gives the position at each site and a projection that assumes each site keeps the pace of its last 28 days.</p>
-{fig(chart_enrol(rep, n), 6, "Cumulative CEM enrolment against the target path", "The dashed line is the even pace needed to reach the target in five months; the dot marks the number expected by today.")}
+<p>The protocol plans {fn(n['tgt'])} participants across the CEM sites over five months. With {n['months']:.1f} months elapsed since the pilot started, {fn(n['expected'])} would be expected by today; {fn(tot_e)} {plural(tot_e, 'has', 'have')} been enrolled. Table 4 gives the position at each site and a projection that assumes each site keeps the pace of its last 28 days.</p>
+{fig(chart_enrol(rep, n), 8, "Cumulative CEM enrolment against the target path", "The dashed line is the even pace needed to reach the target in five months; the dot marks the number expected by today.")}
 """ + (table(["CEM site", "Enrolled", "Day 0 done", "Expected by today", "Of expected", "5-month target", "Projected at 5 months"], site_rows, right=(1, 2, 3, 4, 5, 6),
              total=["All CEM sites", fn(tot_e), fn(n["cons_y"] + n["cons_n"]), fn(n["expected"]), fp(pct(tot_e, n["expected"]), 0), fn(n["tgt"]), "–"] if len(sites) > 1 else None)
-       + '<p class="small"><b>Table 3.</b> CEM enrolment by site.</p>' if sites else "") \
-        + (("<h3>Contacts to make in the next seven days</h3><p>Table 4 counts the contacts each facility still has to make, by the day they fall due. Names and phone numbers are in the password-protected Patient queue on the dashboard.</p>"
+       + '<p class="small"><b>Table 4.</b> CEM enrolment by site.</p>' if sites else "") \
+        + (("<h3>Contacts to make in the next seven days</h3><p>Table 5 counts the contacts each facility still has to make, by the day they fall due. Names and phone numbers are in the password-protected Patient queue on the dashboard.</p>"
             + table(["Facility", "Before today"] + [d_(d).strftime("%a ") + str(d_(d).day) for d in days7], wl_rows, right=tuple(range(1, 9)))
-            + '<p class="small"><b>Table 4.</b> Follow-up workload by facility and due date.</p>') if wl_rows else "")
+            + '<p class="small"><b>Table 5.</b> Follow-up workload by facility and due date.</p>') if wl_rows else "")
 
     # Section 5 safety
-    s5 = f"""<h2><span class="num">5</span>Safety</h2>
-<p>{('No adverse events have been recorded in CEM or reported through Form 3 since the pilot started. ' if not n['ev'] else f'{fn(n["ev_cem"])} adverse {plural(n["ev_cem"], "event has", "events have")} been recorded in CEM and {fn(n["ev_sp"])} reported through Form 3 for patients not enrolled in CEM; {fn(n["sae"])} {plural(n["sae"], "was", "were")} serious. ')}{fn(n['hb_pairs'])} {plural(n['hb_pairs'], 'participant has', 'participants have')} both a Day 0 and a Day 3 haemoglobin, and {('none' if not n['hb_drop'] else fn(n['hb_drop']))} {('showed' if not n['hb_drop'] else plural(n['hb_drop'], 'showed', 'showed'))} a fall of 2 g/dL or more, the protocol's signal for possible haemolysis. These numbers are still small, so the absence of events is reassuring but does not yet rule out uncommon reactions.</p>
+    s5 = f"""<h2><span class="num">6</span>Safety</h2>
+<p>{('No adverse events have been recorded in CEM or reported through Form 3 since the pilot started. ' if not n['ev'] else f'{fn(n["ev_cem"])} adverse {plural(n["ev_cem"], "event has", "events have")} been recorded in CEM and {fn(n["ev_sp"])} reported through Form 3 for patients not enrolled in CEM; {fn(n["sae"])} {plural(n["sae"], "was", "were")} serious. ')}{fn(n['hb_pairs'])} {plural(n['hb_pairs'], 'participant has', 'participants have')} both a Day 0 and a Day 3 haemoglobin, and {('none' if not n['hb_drop'] else fn(n['hb_drop']))} {('showed' if not n['hb_drop'] else plural(n['hb_drop'], 'showed', 'showed'))} a fall of 2 g/dL or more, the protocol's signal for possible haemolysis. {('These numbers are still small, so the absence of events is reassuring but does not yet rule out uncommon reactions.' if not n['ev'] and not n['hb_drop'] else 'Each serious event and each fall in haemoglobin should be reviewed by the clinical lead and causality recorded in Form 2 or Form 3.')}</p>
 """ + table(["Safety measure", "Count"], [["CEM participants followed", fn(n["cohort"])], ["Adverse events recorded in CEM (Form 2)", fn(n["ev_cem"])],
         ["Adverse events reported for patients not in CEM (Form 3)", fn(n["ev_sp"])], ["Serious adverse events", fn(n["sae"])],
         ["Participants with Day 0 and Day 3 Hb", fn(n["hb_pairs"])], ["Hb fall of 2 g/dL or more", fn(n["hb_drop"])],
         ["Hospitalised", fn(n["hosp"])], ["Inadvertent exposures (for example pregnancy found after treatment)", fn(n["expo"])]], right=(1,)) \
-        + '<p class="small"><b>Table 5.</b> Safety summary since the start of the pilot.</p>'
+        + '<p class="small"><b>Table 6.</b> Safety summary since the start of the pilot.</p>' \
+        + f"<h3>Haemolysis warning signs by G6PD status</h3><p>Primaquine can cause haemolysis in people with G6PD deficiency. Figure 9 shows, for each G6PD group, the share of CEM participants with any warning sign after primaquine: a fall in haemoglobin of 2 g/dL or more, or dark urine, jaundice or pallor at a follow-up contact. Overall {qd['Haemolysis warning signs after primaquine']['val']} of participants ({fn(qd['Haemolysis warning signs after primaquine']['x'])} of {fn(qd['Haemolysis warning signs after primaquine']['N'])}) had at least one sign. Each case should be reviewed clinically; most such signs are explained by malaria itself.</p>" \
+        + fig(chart_g6pd(rep), 9, "Haemolysis warning signs by G6PD status", "Share of CEM participants in each G6PD group with each sign after primaquine. A participant can have more than one sign.") \
+        + ae_rate_table(rep, n)
 
     # Section 6 facilities
     fr = []
@@ -542,14 +654,14 @@ def build(D, code=None):
     order = {"Quiet": 0, "Reporting": 1, "Never reported": 2}
     fr.sort(key=lambda x: (order[x[0]], x[1]))
     shown = [x[2] for x in fr if x[0] != "Never reported"]; never = [x for x in fr if x[0] == "Never reported"]
-    s6 = f"""<h2><span class="num">6</span>Facility reporting and performance</h2>
-<p>{(f'{n["rep_facs"]} of the {len(rep.facs)} facilities have sent data at least once' + (f', and {len(n["quiet"])} of them ' + ('has' if len(n['quiet']) == 1 else 'have') + ' sent nothing for seven days or more' if n['quiet'] else '') + '. ' + (f'{len(n["never"])} facilities have not reported yet. ' if n['never'] else '')) if not code else ''}Table 6 lists the facilities that have reported, quiet ones first, with the indicators supervisors use to decide where to visit. Data entry within one day of the contact is a sign that forms are being filled at the point of care rather than later from memory.</p>
-{fig(chart_reporting(rep), 7, "Reporting status by district", "Reporting: data received in the last seven days. Quiet: data received before, but nothing for seven days or more. Never reported: no data yet.")}
-""" + (table(["Facility", "District", "Status", "Last data", "Registered", "Coverage", "DOT", "Entered within 1 day", "Data issues"], shown, right=(3, 4, 5, 6, 7, 8))
-       + '<p class="small"><b>Table 6.</b> Facilities that have sent data.' + (f' Not yet reporting: {", ".join(x[2][0] for x in never)}.' if never else '') + '</p>' if shown else '<p class="note">No facility has sent data yet.</p>')
+    s6 = f"""<h2><span class="num">7</span>Facility reporting and performance</h2>
+<p>{(f'{n["rep_facs"]} of the {len(rep.facs)} facilities have sent data at least once' + (f', and {len(n["quiet"])} of them ' + ('has' if len(n['quiet']) == 1 else 'have') + ' sent nothing for seven days or more' if n['quiet'] else '') + '. ' + (f'{len(n["never"])} {plural(len(n["never"]), "facility has", "facilities have")} not reported yet. ' if n['never'] else '')) if not code else ''}Table 8 lists the facilities that have reported, quiet ones first, with the indicators supervisors use to decide where to visit. Data entry within one day of the contact is a sign that forms are being filled at the point of care rather than later from memory.</p>
+{fig(chart_reporting(rep), 10, "Reporting status by district", "Reporting: data received in the last seven days. Quiet: data received before, but nothing for seven days or more. Never reported: no data yet.")}
+""" + (table(["Facility", "District", "Status", "Last data", "Registered", "Coverage", "DOT", "Entered within 1 day", "Data issues"], shown, right=(3, 4, 5, 6, 7, 8), cls="t sm")
+       + '<p class="small"><b>Table 8.</b> Facilities that have sent data.' + (f' Not yet reporting: {", ".join(x[2][0] for x in never)}.' if never else '') + '</p>' if shown else '<p class="note">No facility has sent data yet.</p>')
 
     # Section 7 actions
-    s7 = f"""<h2><span class="num">7</span>Issues and recommended actions</h2>
+    s7 = f"""<h2><span class="num">8</span>Issues and recommended actions</h2>
 <p>Each issue found in this week's data is listed with the recommended action and who should take it. The list is generated from the figures in this report and should be confirmed at the weekly review meeting.</p>
 """ + table(["Issue", "Finding", "Recommended action", "Lead"], [[f"<b>{esc(a)}</b>", esc(b), esc(c), esc(d)] for a, b, c, d in A])
 
@@ -566,12 +678,26 @@ def build(D, code=None):
 <dt>CEM enrolment</dt><dd>Participants with a completed Day 0 visit and with a Day 3 full blood count, each against {fn(n['tgt'])} over five months; expected by today = each CEM site's monthly target multiplied by the months since the pilot start ({dlong(rep.start)}).</dd>
 <dt>Consent</dt><dd>Patients enrolled for CEM in Form 1 who consented at the Day 0 visit, divided by those with a Day 0 consent answer. Target 100%.</dd>
 <dt>Follow-up status</dt><dd>Each visit has a grace window (Day 0: 1 day, Day 3: 2, Day 7: 3, Day 14: 3, Day 28: 5). Overdue: past the window and not done. Missed: not done when the next visit fell due. Two missed contacts meet the protocol definition of loss to follow-up.</dd>
+<dt>Programme quality indicators</dt><dd>Seventeen further measures (Section 3) with suggested benchmarks: primaquine with the first ACT dose and on the day of diagnosis (95%), vomited doses repeated (100%), coverage by age group and sex (80%), Day 3 repeat test still positive (below 10%), Day 28 follow-up completed (90%) and lost to follow-up (below 10%), phone contacts reached on the first call (80%), Day 0 CEM form within a day of primaquine (90%), CEM card issued (100%), serious events reported within 7 days (100%). Haemolysis warning signs, adverse events per 1,000 participants and vomiting within 30 minutes are monitored without a benchmark.</dd>
+<dt>Haemolysis warning signs</dt><dd>A fall in haemoglobin of 2 g/dL or more between Day 0 and Day 3, or dark urine, jaundice or pallor reported at a Day 3 to Day 28 contact, or a haemolysis-type adverse event.</dd>
 <dt>Too early</dt><dd>Fewer than 30 patients in the denominator; the figure is shown but not judged against the target.</dd>
 <dt>Privacy</dt><dd>This report is built from aggregate counts. Patient names, phone numbers and identifiers are available only in the password-protected Patient queue on the dashboard: {DASHBOARD_URL}</dd>
 </dl>"""
 
-    html = f"<!DOCTYPE html><html lang='en'><head><meta charset='utf-8'><style>{CSS.replace('FONTS/', 'file://' + FONTS + '/').replace('DATAASOF', esc(rep.m.get('pulled_at') or '')).replace('SCOPETEXT', rep.title_scope.replace('"', ''))}</style></head><body>{cover}{s1}{s2}{s3}{s4}{s5}{s6}{s7}{s8}</body></html>"
+    html = f"<!DOCTYPE html><html lang='en'><head><meta charset='utf-8'><style>{CSS.replace('FONTS/', 'file://' + FONTS + '/').replace('DATAASOF', esc(rep.m.get('pulled_at') or '')).replace('SCOPETEXT', rep.title_scope.replace('"', ''))}</style></head><body>{cover}{s1}{s2}{s2q}{s3}{s4}{s5}{s6}{s7}{s8}</body></html>"
     return html
+
+
+def ae_rate_table(rep, n):
+    sg = defaultdict(int)
+    for r in rep.F("ev_signs"):
+        if r.get("src") == "cem": sg[r["sign"]] += r["n"]
+    N = n["cohort"]
+    if not sg or not N:
+        return '<p class="note">No adverse events have been recorded in CEM yet, so rates per 1,000 participants cannot be given.</p>'
+    rows_ = [[esc(k), fn(v), f"{1000 * v / N:.1f}"] for k, v in sorted(sg.items(), key=lambda x: -x[1])[:12]]
+    return "<h3>Adverse events per 1,000 CEM participants</h3>" + table(["Sign or symptom", "Events", "Per 1,000 participants"], rows_, right=(1, 2)) \
+        + f'<p class="small"><b>Table 7.</b> Events with each sign per 1,000 CEM participants (N = {fn(N)}), for comparison with published SLDP safety studies.</p>'
 
 
 def chg_html(a, b, good, perc):

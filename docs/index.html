@@ -199,6 +199,7 @@ tr.click:hover td{background:var(--callout)}
 <section class="tab on" id="t-overview">
   <p class="intro">Where the pilot stands today for the selected sites and period: enrolment, treatment, follow-up, safety and the work waiting for the CEM teams. Registration and safety counts follow the period filter; follow-up status always describes today's position.</p>
   <div class="card" style="margin-bottom:16px"><h3>Pilot targets</h3><p class="note">Performance indicators set for the pilot. Registration-based indicators follow the period filter; CEM indicators cover all dates. "Too early" means fewer than 30 patients so far, too few to judge. Thresholds are in Methods.</p><div class="twrap" id="tbPilotTargets"></div></div>
+  <div class="card" style="margin-bottom:16px"><h3>Programme quality indicators</h3><p class="note">Further measures of dosing quality, equity, follow-up and safety. Benchmarks are suggested for monitoring, not official pilot targets. Click a row for the detail by facility and week; the "i" explains each one.</p><div class="twrap" id="tbQuality"></div></div>
   <div class="kpis" id="kpiOverview"></div>
   <div class="grid">
     <div class="card c5"><h3>Needs attention</h3><p class="note">Generated from today's data</p><ul class="alerts" id="alerts"></ul></div>
@@ -235,6 +236,7 @@ tr.click:hover td{background:var(--callout)}
     <div class="card c6"><h3>Why treatment was not dispensed</h3><p class="note">ACT not dispensed to eligible patients, or primaquine accepted but not dispensed</p><div class="chart" id="chNotDisp"></div></div>
     <div class="card c6"><h3>Testing and positivity</h3><p class="note">Tests done and P. falciparum positive, by test type</p><div class="chart" id="chTests"></div></div>
     <div class="card c6"><h3>Patients by age group and sex</h3><p class="note">Registered patients and primaquine given</p><div class="chart" id="chAgeSex"></div></div>
+    <div class="card c12"><h3>SLDP coverage by age group and sex</h3><p class="note">Patients given SLDP as a share of those with confirmed P. falciparum; dashed line: 80% target. Lower coverage in females can reflect pregnancy and breastfeeding exclusions.</p><div class="chart" id="chCovAgeSex"></div></div>
     <div class="card c12"><h3>Cascade by facility</h3><div class="twrap" id="tbCascade"></div></div>
   </div>
 </section>
@@ -265,6 +267,8 @@ tr.click:hover td{background:var(--callout)}
     <div class="card c6"><h3>Calls needed to reach the participant</h3><p class="note">Per participant and visit<span class="tag">Period filter does not apply</span></p><div class="chart" id="chAttempts"></div></div>
     <div class="card c6"><h3>Timeliness of completed contacts</h3><p class="note">Completed within the grace window, late or early<span class="tag">Period filter does not apply</span></p><div class="chart" id="chTiming"></div></div>
     <div class="card c6"><h3>How long pending contacts have waited</h3><p class="note">Days past the end of the grace window (overdue and missed)<span class="tag">Period filter does not apply</span></p><div class="chart" id="chOverdue"></div></div>
+    <div class="card c7"><h3>Day 28 outcome by facility</h3><p class="note">Participants whose Day 28 window has closed<span class="tag">Period filter does not apply</span></p><div class="chart tall" id="chD28"></div></div>
+    <div class="card c5"><h3>Time from primaquine to the Day 0 CEM form</h3><p class="note">Enrolled participants; the Day 0 form should be done the same day<span class="tag">Period filter does not apply</span></p><div class="chart tall" id="chD0Lag"></div></div>
     <div class="card c12"><h3>Workload for the next 14 days</h3><p class="note">Contacts each facility still has to make, by the day they fall due (counts only; names are in the Patient queue). "Before today" are contacts already due and not yet done. Use it to plan staff and airtime.<span class="tag">Period filter does not apply</span></p><div class="chart tall" id="chWorkload"></div></div>
     <div class="card c12"><h3>Completion by facility and visit</h3><p class="note">Completed / due (completed, due now, overdue or missed). Exited participants are not counted as due.</p><div class="twrap" id="tbFollow"></div></div>
   </div>
@@ -285,6 +289,8 @@ tr.click:hover td{background:var(--callout)}
     <div class="card c6"><h3>Baseline anaemia and Day 3 Hb</h3><p class="note">Day 0 anaemia grade against the Day 3 Hb level<span class="tag">Period filter does not apply</span></p><div class="twrap" id="tbHbGrade"></div></div>
     <div class="card c6"><h3>Open (unresolved) events</h3><p class="note">Events not yet recovered, by time since the last update</p><div class="chart short" id="chOpen"></div>
       <h3 style="margin-top:12px">Reporting timeliness</h3><p class="note">Focal person informed within 7 days (serious) or 28 days (other)</p><div class="twrap" id="tbTimely"></div></div>
+    <div class="card c7"><h3>Haemolysis warning signs by G6PD status</h3><p class="note">Share of CEM participants with each sign after primaquine (Hb fall of 2 g/dL or more, dark urine, jaundice or pallor at follow-up)<span class="tag">Period filter does not apply</span></p><div class="chart" id="chHaemG6"></div></div>
+    <div class="card c5"><h3>Adverse events per 1,000 CEM participants</h3><p class="note">Events with each sign, per 1,000 participants, exact 95% CI; for comparison with published SLDP safety data<span class="tag">Period filter does not apply</span></p><div class="twrap" id="tbAeRate"></div></div>
     <div class="card c12"><h3>Safety by protocol subgroup</h3><p class="note">Children, anaemic at baseline, G6PD status and sex. Exact 95% confidence intervals.<span class="tag">Period filter does not apply</span></p><div class="twrap" id="tbSafetySub"></div></div>
   </div>
 </section>
@@ -395,6 +401,7 @@ tr.click:hover td{background:var(--callout)}
       <dt>Inadvertent exposure</dt><dd>Primaquine given to someone who should not have had it (pregnant, breastfeeding a baby under 1, a baby under 1, or allergic). Reported in Form 3, or in Form 2 when a CEM participant finds out she is pregnant.</dd>
       <dt>Lost to follow-up</dt><dd>Two unsuccessful scheduled follow-ups (protocol). The queue lists participants who meet this definition so the team can confirm and record the disposition.</dd>
       <dt>Reporting deadlines</dt><dd>FDA: serious ADRs within 7 days of onset, other ADRs within 28 days.</dd>
+      <dt>Programme quality indicators</dt><dd>Seventeen further measures shown on the Overview and in the PDF report, each explained by its "i" icon: haemolysis warning signs after primaquine (by G6PD status), adverse events per 1,000 CEM participants, serious events reported within 7 days, primaquine with the first ACT dose, primaquine on the day of diagnosis, vomiting within 30 minutes and repeated doses, coverage by age group and sex, Day 3 repeat test still positive, Day 28 completion and loss to follow-up, phone contacts reached on the first call, Day 0 CEM form within a day of primaquine, and CEM card issued. Benchmarks are suggested for monitoring and are not official pilot targets.</dd>
       <dt>Pilot targets</dt><dd>SLDP coverage above 80% of P. falciparum cases; serious adverse event rate below 0.5% of CEM participants; pre-screening compliance 100% (everyone given SLDP passed the eligibility screen); DOT compliance above 95%; ADR reporting 100% (every adverse event reported to the CEM focal person or through Form 3); CEM enrolment of 1,500 with a completed Day 0 visit and 1,500 with a Day 3 full blood count, compared with the number expected by today (5 months of enrolment counted from the pilot start: the SLDP_PILOT_START repository variable if set, otherwise the date of the first registration); consenting 100% (patients enrolled for CEM in Form 1 who consented at Day 0). Status: Met; Close (within 10 percentage points of an "above" target, 95% or more of a 100% target, or under twice a "below" target); Not met; Too early (fewer than 30 patients in the denominator, unless an exception or a serious event has already occurred). Enrolment: On track at 90% or more of the number expected by today, Close at 70% or more, otherwise Behind.</dd>
       <dt>Scorecard thresholds</dt><dd>Green on target, amber below target, red needs action. Coverage of eligible patients: 90% / 75%. Follow-up completion: 90% / 75%. Enrolment against expected: 90% / 70%. Reporting on time: 95% / 80%.</dd>
     </dl></div>
@@ -460,8 +467,8 @@ function fillFacilitySelect() {
 /* ---------- Building blocks ---------- */
 function status(v, t) { if (v == null) return ["na", "No data", css("--neutral-2")]; if (v >= t[0]) return ["g", "On target", css("--good")];
   if (v >= t[1]) return ["w", "Below target", css("--warning")]; return ["b", "Needs action", css("--critical")]; }
-function kpis(id, items) {
-  const box = $(id); box.replaceChildren();
+function kpis(id, items, append) {
+  const box = $(id); if (!append) box.replaceChildren();
   items.forEach(it => { const c = el("div", { class: "kpi" }); const kp = el("p", { class: "k" }, it.k); const ic = infoIcon(it.k); if (ic) kp.appendChild(ic); c.appendChild(kp); c.appendChild(el("p", { class: "v" }, it.v));
     if (it.d) c.appendChild(el("p", { class: "d" }, it.d));
     if (it.t) { const [, lab, col] = status(it.raw, it.t); const s = el("span", { class: "st" }); const dt = el("span", { class: "dot" }); dt.style.background = col; s.append(dt, document.createTextNode(lab)); c.appendChild(s); }
@@ -569,7 +576,7 @@ const monthsElapsed = () => { const s = new Date(D.meta.pilot_start + "T00:00:00
 
 /* ---------- OVERVIEW ---------- */
 function renderOverview() {
-  renderPilotTargets(); renderWow(); renderTrends(); renderMap();
+  renderPilotTargets(); renderQuality2(); renderWow(); renderTrends(); renderMap();
   const rg = F("reg"), fu = F("fu", false), ev = F("ev").filter(r => r.src === "cem"), sp = F("ev").filter(r => r.src === "spont"), dq = F("dq", false), qc = F("queue", false), sf = F("safety", false);
   const reg = sum(rg, "registered"), elig = sum(rg, "eligible"), given = sum(rg, "given"), enr = sum(rg, "enrolled");
   const due = fu.filter(r => ["Completed", "Due now", "Overdue", "Missed"].includes(r.status)), done = sum(due.filter(r => r.status === "Completed"));
@@ -797,6 +804,7 @@ function renderEnrolment() {
 
 /* ---------- CASCADE ---------- */
 function renderCascade() {
+  setTimeout(() => { renderQiCharts("cascade"); qiKpis("kpiCascade", ["SLDP coverage, children under 5", "SLDP coverage, children 5 to 14", "SLDP coverage, females", "SLDP coverage, males"]); }, 0);
   const rg = F("reg"), steps = [["Registered", "registered"], ["Tested", "tested"], ["P. falciparum positive", "pf"], ["Eligible for SLDP", "eligible"], ["ACT dispensed (eligible)", "act"],
     ["Accepted primaquine", "accepted"], ["Primaquine given", "given"], ["Given at a CEM site", "cem_offered"], ["Enrolled in CEM", "enrolled"]];
   const v = steps.map(s => sum(rg, s[1]));
@@ -833,6 +841,7 @@ function renderCascade() {
 
 /* ---------- DOSING ---------- */
 function renderDosing() {
+  setTimeout(() => qiKpis("kpiDosing", ["Primaquine taken with the first ACT dose", "Primaquine given on the day of diagnosis", "Vomited within 30 minutes of the dose", "Vomited doses that were repeated"]), 0);
   const rg = F("reg"), given = sum(rg, "given"), ok = sum(rg, "dose_ok"), flag = sum(rg, "dose_flag"), dot = sum(rg, "dot"), cou = sum(rg, "counselled");
   const bs = F("dose_basis");
   kpis("kpiDosing", [
@@ -863,15 +872,16 @@ function renderDosing() {
   draw("chDotReason", rankOpt(by(F("dot_reason"), "reason"), css("--warning")));
   const sel = selectedFacilities();
   table("tbDosing", [{ label: "Facility" }, { label: "Given", num: 1 }, { label: "Matches a table", num: 1, chip: [98, 95], fmt: fmtP }, { label: "Matched neither", num: 1 },
-    { label: "SLDP table", num: 1, fmt: fmtP }, { label: "ACT table", num: 1, fmt: fmtP }, { label: "Observed (DOT)", num: 1, chip: [90, 75], fmt: fmtP }, { label: "Counselled", num: 1, chip: [95, 85], fmt: fmtP }],
+    { label: "SLDP table", num: 1, fmt: fmtP }, { label: "ACT table", num: 1, fmt: fmtP }, { label: "Observed (DOT)", num: 1, chip: [90, 75], fmt: fmtP }, { label: "With first ACT dose", num: 1, chip: [95, 85], fmt: fmtP }, { label: "Same day", num: 1, chip: [95, 85], fmt: fmtP }, { label: "Vomited", num: 1 }, { label: "Counselled", num: 1, chip: [95, 85], fmt: fmtP }],
     FAC().filter(f => sel.has(f.code)).map(f => { const R = rg.filter(r => r.f === f.code), B = bs.filter(r => r.f === f.code), g = sum(R, "given");
       return { "Facility": f.label, "Given": g, "Matches a table": pct(sum(R, "dose_ok"), g), "Matched neither": sum(R, "dose_flag"),
         "SLDP table": pct(sum(B.filter(r => ["SLDP weight table", "Both tables agree"].includes(r.basis))), g), "ACT table": pct(sum(B.filter(r => r.basis === "ACT table")), g),
-        "Observed (DOT)": pct(sum(R, "dot"), g), "Counselled": pct(sum(R, "counselled"), g) }; }).filter(r => r.Given > 0), { sortable: true });
+        "Observed (DOT)": pct(sum(R, "dot"), g), "With first ACT dose": pct(sum(R, "with_act"), sum(R, "with_act_n")), "Same day": pct(sum(R, "same_day"), sum(R, "pq_dated")), "Vomited": sum(R, "vomit"), "Counselled": pct(sum(R, "counselled"), g) }; }).filter(r => r.Given > 0), { sortable: true });
 }
 
 /* ---------- FOLLOW-UP ---------- */
 function renderFollowup() {
+  setTimeout(() => { renderQiCharts("followup"); qiKpis("kpiFollow", ["Day 3 repeat test still P. falciparum positive", "Day 28 follow-up completed", "Lost to follow-up by Day 28", "Phone contacts reached on the first call", "Day 0 CEM form within 1 day of primaquine", "CEM card issued to enrolled patients"]); }, 0);
   const fu = F("fu"), dueSt = ["Completed", "Due now", "Overdue", "Missed"], due = fu.filter(r => dueSt.includes(r.status)), done = sum(due.filter(r => r.status === "Completed"));
   const ex = F("exits", false), cs = F("consent", false), at = F("attempts", false);
   const tm = F("fu_time", false), ontime = sum(tm.filter(r => r.timing === "On time"));
@@ -926,6 +936,7 @@ function renderFollowup() {
 /* ---------- SAFETY ---------- */
 function evSplit(src) { return F("ev").filter(r => r.src === src); }
 function renderSafety() {
+  setTimeout(() => { renderQiCharts("safety"); qiKpis("kpiSafety", ["Haemolysis warning signs after primaquine", "Participants with an adverse event per 1,000", "Serious events reported within 7 days"]); }, 0);
   const ev = evSplit("cem"), sf = F("safety", false), n = sum(sf, "n"), pd = sum(sf, "pdays"), ae = sum(sf, "ae"), nev = sum(ev);
   const hbp = sum(sf, "hb_pairs"), hbd = sum(sf, "hb_drop");
   const pois = (x, t) => { if (!t) return "–"; const lo = x ? 0.5 * chi2inv(0.025, 2 * x) : 0, hi = 0.5 * chi2inv(0.975, 2 * x + 2); return `${(1000 * x / t).toFixed(2)} (${(1000 * lo / t).toFixed(2)} to ${(1000 * hi / t).toFixed(2)})`; };
@@ -1255,15 +1266,20 @@ const QCOL = { f: "Facility", district: "District", site: "Site type", w: "Week"
   d: "Due date", consent: "Day 0 consent", basis: "Dosing table followed", band: "Weight band", dose: "Dose", timing: "Timing", attempts: "Calls needed", age_grp: "Age",
   n: "Count", registered: "Patients registered", tested: "Tested", eligible: "Passed eligibility screen", accepted: "Accepted primaquine", given: "Primaquine given", cem_offered: "Given at a CEM site",
   enrolled: "Enrolled in CEM", dose_ok: "Dose matched a table", dose_flag: "Dose matched neither table", dot: "Dose observed (DOT)", dot_no: "Dose not observed", dot_nr: "DOT not recorded",
-  given_screened: "Given after a passed screen", counselled: "Counselled", d0: "Day 0 done", d3_fbc: "Day 3 FBC done", pdays: "Person-days", ae: "With an adverse event", sae: "With a serious adverse event",
+  given_screened: "Given after a passed screen", with_act: "Taken with the first ACT dose", with_act_n: "Observed doses (with-ACT asked)", same_day: "Given on the day of diagnosis", pq_dated: "Given, with a date",
+  vomit: "Vomited within 30 minutes", vomit_n: "Vomiting asked", redosed: "Vomited and dose repeated", card: "CEM card issued", any_sign: "Any haemolysis warning sign", dark: "Dark urine", jaund: "Jaundice", pallor: "Pallor",
+  tested: "Repeat test done", pos: "Still P. falciparum positive", tries: "Calls", reached: "Reached", sign: "Sign or symptom", criterion: "Serious criterion", counselled: "Counselled", d0: "Day 0 done", d3_fbc: "Day 3 FBC done", pdays: "Person-days", ae: "With an adverse event", sae: "With a serious adverse event",
   haem: "Haematological event", hb_pairs: "With Day 0 and Day 3 Hb", hb_drop: "Hb fall of 2 g/dL or more", hb_sum: "Sum of Hb change", hosp: "Hospitalised" };
 const QDATA = {
-  reg: { label: "Registrations, screening and treatment (Form 1)", rates: { cov: ["given", "pf", "SLDP coverage (% of Pf cases)"], dotp: ["dot", "given", "DOT (% of doses observed)"], eligp: ["eligible", "pf", "Eligible (% of Pf cases)"], givep: ["given", "eligible", "Given (% of eligible)"], enrp: ["enrolled", "cem_offered", "Enrolled in CEM (% of given at CEM sites)"], scrp: ["given_screened", "given", "Pre-screening compliance (%)"] }, def: "given" },
+  reg: { label: "Registrations, screening and treatment (Form 1)", rates: { cov: ["given", "pf", "SLDP coverage (% of Pf cases)"], dotp: ["dot", "given", "DOT (% of doses observed)"], eligp: ["eligible", "pf", "Eligible (% of Pf cases)"], givep: ["given", "eligible", "Given (% of eligible)"], enrp: ["enrolled", "cem_offered", "Enrolled in CEM (% of given at CEM sites)"], scrp: ["given_screened", "given", "Pre-screening compliance (%)"], actp: ["with_act", "with_act_n", "Taken with the first ACT dose (%)"], sdp: ["same_day", "pq_dated", "Given on the day of diagnosis (%)"], vomp: ["vomit", "vomit_n", "Vomited within 30 minutes (%)"], redp: ["redosed", "vomit", "Vomited doses repeated (%)"], cardp: ["card", "enrolled", "CEM card issued (%)"] }, def: "given" },
   not_elig: { label: "Reasons patients were not eligible" }, refusal: { label: "Reasons eligible patients declined primaquine" }, not_disp: { label: "Reasons treatment was not dispensed" },
   dot_reason: { label: "Reasons the dose was not observed" }, tests: { label: "Tests done and positivity" }, act: { label: "ACT dispensed" }, dose_basis: { label: "Dosing table followed" }, dose_band: { label: "Dose by weight band" },
   fu: { label: "CEM contacts: status of every scheduled visit", wnote: "week of Day 0" }, contacts_week: { label: "CEM contacts recorded in Form 2" }, calls: { label: "Telephone call outcomes" },
   workload: { label: "Contacts due in the next 14 days" }, exits: { label: "CEM participant status" }, consent: { label: "Day 0 consent" },
   ev: { label: "Adverse events (CEM and Form 3)" }, safety: { label: "CEM participants: safety measures", rates: { aep: ["ae", "n", "With an adverse event (%)"], saep: ["sae", "n", "With a serious adverse event (%)"], hbp: ["hb_drop", "hb_pairs", "Hb fall of 2 g/dL or more (% with both Hb)"] }, def: "n" },
+  haem: { label: "Haemolysis warning signs by G6PD status (CEM)", rates: { anyp: ["any_sign", "n", "Any warning sign (%)"], hbp2: ["hb_drop", "hb_pairs", "Hb fall of 2 g/dL or more (%)"], darkp: ["dark", "n", "Dark urine (%)"], jaundp: ["jaund", "n", "Jaundice (%)"], pallp: ["pallor", "n", "Pallor (%)"] }, def: "n" },
+  ev_signs: { label: "Adverse events by sign or symptom" }, d3par: { label: "Day 3 repeat parasite test", rates: { posp: ["pos", "tested", "Still P. falciparum positive (%)"] }, def: "tested" },
+  d28: { label: "Day 28 outcome (closed windows)", wnote: "week of Day 0" }, d0lag: { label: "Time from primaquine to the Day 0 CEM form", wnote: "week of Day 0" }, attempts: { label: "Telephone calls needed per contact" },
   exposure: { label: "Inadvertent exposures" }, dq: { label: "Data-quality issues" }, subs_week: { label: "Forms submitted" }, entry_lag: { label: "Time from contact to data entry" }, completeness: { label: "Completeness of key fields", rates: { comp: ["__complete", "n", "Complete (%)"] } }
 };
 let qyInit = false;
@@ -1394,6 +1410,123 @@ table{border-collapse:collapse;width:100%;margin-top:10pt;font-size:10pt} th{bac
 }
 const DASHBOARD_LINK = "https://kingsley-amg.github.io/sldp-dashboard/";
 function alertBox(msg) { const h = $("qyHint"); h.textContent = msg; h.style.color = css("--critical"); setTimeout(() => { h.style.color = ""; renderQuery(); }, 6000); }
+
+/* ================= PROGRAMME QUALITY INDICATORS (beyond the pilot targets) ================= */
+// Benchmarks below are suggested for monitoring, not official pilot targets.
+function qualityIndicators(fs) {
+  const F2 = (t, wk = true) => rows(D[t]).filter(r => fs.has(r.f) && (!wk || !("w" in r) || (r.w && r.w >= weekFrom())));
+  const R = F2("reg"), S2 = k => sum(R, k), ev = F2("ev", false), sf = F2("safety", false), hm = F2("haem", false), d3 = F2("d3par", false), d28 = F2("d28", false), at = F2("attempts", false), lg = F2("d0lag", false);
+  const ageCov = a => { const X = R.filter(r => r.age === a); return [sum(X, "given"), sum(X, "pf")]; };
+  const sexCov = s => { const X = R.filter(r => r.sex === s); return [sum(X, "given"), sum(X, "pf")]; };
+  const d28n = sum(d28), lag01 = sum(lg.filter(r => ["Same day", "1 day"].includes(r.lag))), lagN = sum(lg.filter(r => r.lag !== "No Day 0 date"));
+  const sae = ev.filter(r => r.serious);
+  const Q = [
+    { k: "Haemolysis warning signs after primaquine", num: sum(hm, "any_sign"), den: sum(hm), bench: null, dir: "lt", group: "Safety", note: `${sum(hm, "hb_drop")} Hb fall, ${sum(hm, "dark")} dark urine, ${sum(hm, "jaund")} jaundice, ${sum(hm, "pallor")} pallor` },
+    { k: "Participants with an adverse event per 1,000", num: sum(sf, "ae"), den: sum(sf), bench: null, per: 1000, group: "Safety", note: "CEM participants with at least one adverse event" },
+    { k: "Serious events reported within 7 days", num: sum(sae.filter(r => r.on_time)), den: sum(sae), bench: 100, dir: "eq", group: "Safety" },
+    { k: "Primaquine taken with the first ACT dose", num: S2("with_act"), den: S2("with_act_n"), bench: 95, dir: "gt", group: "Dosing", note: "among directly observed doses" },
+    { k: "Primaquine given on the day of diagnosis", num: S2("same_day"), den: S2("pq_dated"), bench: 95, dir: "gt", group: "Dosing" },
+    { k: "Vomited within 30 minutes of the dose", num: S2("vomit"), den: S2("vomit_n"), bench: null, dir: "lt", group: "Dosing" },
+    { k: "Vomited doses that were repeated", num: S2("redosed"), den: S2("vomit"), bench: 100, dir: "eq", group: "Dosing" },
+    { k: "SLDP coverage, children under 5", num: ageCov("Under 5")[0], den: ageCov("Under 5")[1], bench: 80, dir: "gt", group: "Equity" },
+    { k: "SLDP coverage, children 5 to 14", num: ageCov("5-14")[0], den: ageCov("5-14")[1], bench: 80, dir: "gt", group: "Equity" },
+    { k: "SLDP coverage, females", num: sexCov("female")[0], den: sexCov("female")[1], bench: 80, dir: "gt", group: "Equity" },
+    { k: "SLDP coverage, males", num: sexCov("male")[0], den: sexCov("male")[1], bench: 80, dir: "gt", group: "Equity" },
+    { k: "Day 3 repeat test still P. falciparum positive", num: sum(d3, "pos"), den: sum(d3, "tested"), bench: 10, dir: "lt", group: "Follow-up" },
+    { k: "Day 28 follow-up completed", num: sum(d28.filter(r => r.outcome === "Completed Day 28")), den: d28n, bench: 90, dir: "gt", group: "Follow-up", note: "participants whose Day 28 window has closed" },
+    { k: "Lost to follow-up by Day 28", num: sum(d28.filter(r => r.outcome === "Lost to follow-up")), den: d28n, bench: 10, dir: "lt", group: "Follow-up" },
+    { k: "Phone contacts reached on the first call", num: sum(at.filter(r => r.tries === 1 && r.reached)), den: sum(at), bench: 80, dir: "gt", group: "Follow-up", note: "Day 7, 14 and 28 calls" },
+    { k: "Day 0 CEM form within 1 day of primaquine", num: lag01, den: lagN, bench: 90, dir: "gt", group: "Follow-up" },
+    { k: "CEM card issued to enrolled patients", num: S2("card"), den: S2("enrolled"), bench: 100, dir: "eq", group: "Follow-up" }];
+  Q.forEach(q => { q.val = q.den ? (q.per ? 1000 * q.num / q.den : 100 * q.num / q.den) : null; const v = q.den ? 100 * q.num / q.den : null;
+    q.st = q.val == null ? "No data" : q.bench == null ? "Monitor" : (q.den < MIN_N_JUDGE && !(q.dir === "eq" && q.num < q.den) && !(q.dir === "lt" && v >= q.bench)) ? "Too early"
+      : q.dir === "lt" ? (v < q.bench ? "Met" : "Not met") : q.dir === "eq" ? (v >= 100 ? "Met" : v >= 95 ? "Close" : "Not met") : (v >= q.bench ? "Met" : v >= q.bench - 10 ? "Close" : "Not met"); });
+  return Q;
+}
+function qiKpis(id, names) {
+  const Q = qualityIndicators(selectedFacilities()).filter(q => names.includes(q.k));
+  kpis(id, Q.map(q => ({ k: q.k, v: qiFmt(q), d: `${fmtN(q.num)} of ${fmtN(q.den)}${q.bench != null ? " · benchmark " + (q.dir === "lt" ? "below " : q.dir === "eq" ? "" : "at least ") + q.bench + "%" : ""}`,
+    alarm: ["Met", "Close", "Not met"].includes(q.st) ? q.st !== "Met" : null, alarmText: q.st === "Close" ? "Close to benchmark" : "Below benchmark", okText: "Meets benchmark" })), true);
+}
+const qiFmt = q => q.val == null ? "–" : q.per ? q.val.toFixed(0) : fmtP(q.val);
+function renderQuality2() {
+  const Q = qualityIndicators(selectedFacilities()), cls = { "Met": "g", "Close": "w", "Not met": "b", "No data": "na", "Too early": "na", "Monitor": "na" };
+  const data = Q.map(q => ({ "Area": q.group, "Indicator": q.k, "Value": qiFmt(q), "n / N": `${fmtN(q.num)} / ${fmtN(q.den)}`,
+    "95% CI": q.den ? (c => q.per ? `${(c[0] * 10).toFixed(0)} to ${(c[1] * 10).toFixed(0)}` : `${c[0].toFixed(1)} to ${c[1].toFixed(1)}`)(exactCI(q.num, q.den)) : "–",
+    "Benchmark": q.bench == null ? "–" : (q.dir === "lt" ? "below " : q.dir === "eq" ? "" : "at least ") + q.bench + "%", "Status": q.st, "Note": q.note || "" }));
+  table("tbQuality", [{ label: "Area" }, { label: "Indicator" }, { label: "Value", num: 1 }, { label: "n / N", num: 1 }, { label: "95% CI", num: 1 }, { label: "Benchmark", num: 1 }, { label: "Status", fmt: v => v }, { label: "Note" }], data);
+  document.querySelectorAll("#tbQuality tbody tr").forEach((tr, i) => { const q = Q[i]; const ic = infoIcon(q.k); if (ic) tr.children[1].appendChild(ic);
+    tr.children[6].replaceChildren(el("span", { class: "chip " + cls[q.st] }, q.st)); if (DRILL[q.k]) { tr.classList.add("click"); tr.title = "Click for details"; tr.onclick = e => { if (!(e.target.closest && e.target.closest(".info"))) openDrill(q.k); }; } });
+}
+Object.assign(DEF, {
+  "Haemolysis warning signs after primaquine": "CEM participants with any sign of haemolysis after primaquine: a fall in Hb of 2 g/dL or more between Day 0 and Day 3, or dark urine, jaundice or pallor reported at a follow-up contact, or a haemolysis-type adverse event. Shown by G6PD status in the detail panel.",
+  "Participants with an adverse event per 1,000": "CEM participants with at least one adverse event, per 1,000 participants, with an exact 95% confidence interval. Comparable with published SLDP safety studies.",
+  "Serious events reported within 7 days": "Serious adverse events reported to the CEM focal person or through Form 3 within 7 days of onset (FDA deadline), divided by all serious events. Benchmark 100%.",
+  "Primaquine taken with the first ACT dose": "Directly observed doses swallowed together with the first ACT dose (Form 1, F5a), divided by directly observed doses. Suggested benchmark 95%.",
+  "Primaquine given on the day of diagnosis": "Patients whose primaquine date is the same as the registration date, divided by patients given primaquine with a recorded date. Suggested benchmark 95%.",
+  "Vomited within 30 minutes of the dose": "Patients who vomited within 30 minutes of primaquine (Form 1, F7a), divided by patients with a yes or no answer. Monitored; no benchmark.",
+  "Vomited doses that were repeated": "Patients who vomited within 30 minutes and had the dose repeated (Form 1, F7b), divided by all who vomited. Benchmark 100%.",
+  "SLDP coverage, children under 5": "Children under 5 given SLDP divided by children under 5 with confirmed P. falciparum. Suggested benchmark 80%.",
+  "SLDP coverage, children 5 to 14": "Children aged 5 to 14 given SLDP divided by those with confirmed P. falciparum. Suggested benchmark 80%.",
+  "SLDP coverage, females": "Females given SLDP divided by females with confirmed P. falciparum. Lower coverage can reflect pregnancy and breastfeeding exclusions.",
+  "SLDP coverage, males": "Males given SLDP divided by males with confirmed P. falciparum. Suggested benchmark 80%.",
+  "Day 3 repeat test still P. falciparum positive": "Day 3 visits where the repeat RDT or microscopy was still P. falciparum positive, divided by Day 3 visits with a repeat test. Above 10% suggests ACT failure or missed doses.",
+  "Day 28 follow-up completed": "Participants with a completed Day 28 contact, divided by participants whose Day 28 window has closed. Suggested benchmark 90%.",
+  "Lost to follow-up by Day 28": "Participants lost to follow-up (closed as lost, or two missed contacts), divided by participants whose Day 28 window has closed. Suggested benchmark below 10%.",
+  "Phone contacts reached on the first call": "Day 7, 14 and 28 telephone contacts reached on the first call, divided by all telephone contacts attempted. Low values point to wrong phone numbers.",
+  "Day 0 CEM form within 1 day of primaquine": "Participants whose Day 0 CEM form was done on the day of primaquine or the next day, divided by enrolled participants with a Day 0 date (those still without a form count as not done).",
+  "CEM card issued to enrolled patients": "Patients enrolled in CEM whose SLDP ID was written on the CEM card (Form 1, G2e), divided by patients enrolled. Benchmark 100%."
+});
+(() => {
+  const reg = (num, den, target, dir, extra) => ({ t: "reg", num: r => r[num] || 0, den: r => r[den] || 0, week: true, target, dir, extra });
+  const ageSex = (key, val) => ({ t: "reg", num: r => r[key] === val ? r.given || 0 : 0, den: r => r[key] === val ? r.pf || 0 : 0, week: true, target: 80, dir: "gt", extra: { t: "reg", key, title: "Coverage by " + (key === "age" ? "age group" : "sex"), rate: [r => r.given || 0, r => r.pf || 0] } });
+  Object.assign(DRILL, {
+    "Haemolysis warning signs after primaquine": { t: "haem", num: r => r.any_sign || 0, den: r => r.n || 0, week: false, extra: { t: "haem", key: "g6", title: "Share with a warning sign, by G6PD status", rate: [r => r.any_sign || 0, r => r.n || 0] } },
+    "Participants with an adverse event per 1,000": { t: "safety", num: r => r.ae || 0, den: r => r.n || 0, week: false, extra: { t: "ev_signs", key: "sign", title: "Adverse events by sign (events with each sign)", filter: r => r.src === "cem" } },
+    "Serious events reported within 7 days": { t: "ev", num: r => r.serious && r.on_time ? r.n : 0, den: r => r.serious ? r.n : 0, week: true, target: 100, dir: "eq" },
+    "Primaquine taken with the first ACT dose": reg("with_act", "with_act_n", 95, "gt"),
+    "Primaquine given on the day of diagnosis": reg("same_day", "pq_dated", 95, "gt"),
+    "Vomited within 30 minutes of the dose": { t: "reg", num: r => r.vomit || 0, den: r => r.vomit_n || 0, week: true },
+    "Vomited doses that were repeated": reg("redosed", "vomit", 100, "eq"),
+    "SLDP coverage, children under 5": ageSex("age", "Under 5"), "SLDP coverage, children 5 to 14": ageSex("age", "5-14"),
+    "SLDP coverage, females": ageSex("sex", "female"), "SLDP coverage, males": ageSex("sex", "male"),
+    "Day 3 repeat test still P. falciparum positive": { t: "d3par", num: r => r.pos || 0, den: r => r.tested || 0, week: true, target: 10, dir: "lt", weekLabel: "week of the Day 3 visit" },
+    "Day 28 follow-up completed": { t: "d28", num: r => r.outcome === "Completed Day 28" ? r.n : 0, den: r => r.n || 0, week: true, target: 90, dir: "gt", weekLabel: "week of Day 0", extra: { t: "d28", key: "outcome", title: "Day 28 outcome" } },
+    "Lost to follow-up by Day 28": { t: "d28", num: r => r.outcome === "Lost to follow-up" ? r.n : 0, den: r => r.n || 0, week: true, target: 10, dir: "lt", weekLabel: "week of Day 0", extra: { t: "d28", key: "outcome", title: "Day 28 outcome" } },
+    "Phone contacts reached on the first call": { t: "attempts", num: r => r.tries === 1 && r.reached ? r.n : 0, den: r => r.n || 0, week: false, target: 80, dir: "gt", extra: { t: "attempts", key: "visit", title: "Reached on the first call, by visit", rate: [r => r.tries === 1 && r.reached ? r.n : 0, r => r.n || 0] } },
+    "Day 0 CEM form within 1 day of primaquine": { t: "d0lag", num: r => ["Same day", "1 day"].includes(r.lag) ? r.n : 0, den: r => r.lag !== "No Day 0 date" ? r.n : 0, week: true, target: 90, dir: "gt", weekLabel: "week of Day 0", extra: { t: "d0lag", key: "lag", title: "Time from primaquine to the Day 0 form" } },
+    "CEM card issued to enrolled patients": reg("card", "enrolled", 100, "eq")
+  });
+})();
+/* new charts on the existing tabs */
+function renderQiCharts(where) {
+  const fs = selectedFacilities(), F2 = (t, wk = true) => rows(D[t]).filter(r => fs.has(r.f) && (!wk || !("w" in r) || (r.w && r.w >= weekFrom())));
+  if (where === "safety") {
+    const hm = F2("haem", false), gs = ["Normal", "Deficient", "Unknown / not tested", "Not recorded"].filter(g => hm.some(r => r.g6 === g));
+    const sig = [["any_sign", "Any warning sign", css("--critical")], ["hb_drop", "Hb fall of 2 g/dL or more", css("--s2")], ["dark", "Dark urine", css("--s4")], ["jaund", "Jaundice", css("--warning")], ["pallor", "Pallor", css("--seq2")]];
+    const o = gs.length ? barOpt(gs.map(g => `${g} (n = ${sum(hm.filter(r => r.g6 === g))})`), sig.map(([k, l, c]) => ({ name: l, data: gs.map(g => { const X = hm.filter(r => r.g6 === g), n = sum(X); return n ? +(100 * sum(X, k) / n).toFixed(1) : null; }), itemStyle: { color: c } }))) : null;
+    if (o) o.yAxis.axisLabel = Object.assign({}, o.yAxis.axisLabel, { formatter: "{value}%" });
+    draw("chHaemG6", o);
+    const sg = F2("ev_signs", false).filter(r => r.src === "cem"), N = sum(F2("safety", false)), m = new Map();
+    sg.forEach(r => m.set(r.sign, (m.get(r.sign) || 0) + r.n));
+    const it = [...m.entries()].sort((a, b) => b[1] - a[1]).slice(0, 12);
+    table("tbAeRate", [{ label: "Sign or symptom" }, { label: "Events", num: 1 }, { label: "Per 1,000 CEM participants", num: 1 }, { label: "95% CI", num: 1 }],
+      it.map(([k, v]) => { const c = N ? exactCI(Math.min(v, N), N) : null; return { "Sign or symptom": k, "Events": v, "Per 1,000 CEM participants": N ? (1000 * v / N).toFixed(1) : "–", "95% CI": c ? `${(c[0] * 10).toFixed(1)} to ${(c[1] * 10).toFixed(1)}` : "–" }; }));
+  }
+  if (where === "followup") {
+    const d28 = F2("d28", false), oc = ["Completed Day 28", "Day 28 not done", "Lost to follow-up", "Withdrew", "Died"], ocC = [css("--good"), css("--warning"), css("--critical"), css("--neutral-2"), css("--ink")];
+    const fl = FAC().filter(f => d28.some(r => r.f === f.code));
+    draw("chD28", fl.length ? barOpt(fl.map(f => f.label), oc.map((o, i) => ({ name: o, data: fl.map(f => sum(d28.filter(r => r.f === f.code && r.outcome === o))), itemStyle: { color: ocC[i] } })).filter(s => s.data.some(Boolean)), { stack: true, horizontal: true }) : null);
+    const lg = F2("d0lag", false), lags = ["Same day", "1 day", "2-3 days", "4-7 days", "Over 7 days", "No Day 0 form yet"], lc = [css("--good"), css("--seq2"), css("--warning"), css("--serious"), css("--critical"), css("--neutral-2")];
+    draw("chD0Lag", lg.length ? barOpt(lags, [{ name: "Participants", data: lags.map(l => sum(lg.filter(r => r.lag === l))), itemStyle: { color: p => lc[p.dataIndex] } }], { legend: false, labels: true }) : null);
+  }
+  if (where === "cascade") {
+    const R = F2("reg"), ages = ["Under 5", "5-14", "15 and over"], sexes = [["female", "Female", css("--s4")], ["male", "Male", css("--s1")]];
+    const o = R.length ? barOpt(ages, sexes.map(([s, l, c]) => ({ name: l, data: ages.map(a => { const X = R.filter(r => r.age === a && r.sex === s), n = sum(X, "pf"); return n ? +(100 * sum(X, "given") / n).toFixed(1) : null; }), itemStyle: { color: c } })), { labels: true }) : null;
+    if (o) { o.yAxis.max = 100; o.yAxis.axisLabel = Object.assign({}, o.yAxis.axisLabel, { formatter: "{value}%" }); o.series[0].markLine = { silent: true, symbol: "none", lineStyle: { type: "dashed", color: css("--ink-3") }, label: { formatter: "80% target", color: css("--ink-3"), position: "insideEndTop" }, data: [{ yAxis: 80 }] }; }
+    draw("chCovAgeSex", o);
+  }
+}
 
 const RENDER = { overview: renderOverview, enrolment: renderEnrolment, cascade: renderCascade, dosing: renderDosing, followup: renderFollowup, safety: renderSafety,
   spont: renderSpont, analysis: renderAnalysis, quality: renderQuality, queue: renderQueue, query: renderQuery, methods: () => {} };
