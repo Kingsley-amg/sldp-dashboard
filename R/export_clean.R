@@ -59,7 +59,7 @@ if (nzchar(EXPORT_DIR)) tryCatch(local({
 
   # Columns never released in the de-identified files
   ID_PATTERN <- paste0("(^|_)(first_name|last_name|other_names?|surname)$|phone|contact_name|caregiver_name|^f_name$|m_first_name|m_last_name|",
-                       "interviewer|entry_name|gps|geolocation|address|landmark|_submitted_by|username|deviceid|imei")
+                       "interviewer|entry_name|full_name|instanceName|alt_name|alt_line|cg_name|cg_line|patient_card|gps|geolocation|address|landmark|_submitted_by|username|deviceid|imei")
   KOBO_META <- c("_attachments", "_status", "_tags", "_notes", "_validation_status", "_xform_id_string", "meta/instanceID", "formhub/uuid",
                  "_uuid", "start", "end", "today", "instanceID", "deprecatedID", "rootUuid", "__version__")
   tidy_out <- function(df) {
@@ -234,7 +234,7 @@ if (nzchar(EXPORT_DIR)) tryCatch(local({
       if (deid) df <- scrub(df[, !grepl(ID_PATTERN, names(df), ignore.case = TRUE), drop = FALSE], fname)
       utils::write.csv(df, file.path(dir, fname), row.names = FALSE, na = "", fileEncoding = "UTF-8")
     }
-    cb_out <- if (deid) cbk |> filter(!grepl(ID_PATTERN, variable, ignore.case = TRUE)) else cbk
+    cb_out <- if (deid) scrub(cbk |> filter(!grepl(ID_PATTERN, variable, ignore.case = TRUE)), "07_codebook.csv") else cbk
     utils::write.csv(cb_out, file.path(dir, "07_codebook.csv"), row.names = FALSE, na = "", fileEncoding = "UTF-8")
     writeLines(readme(if (deid) "de-identified" else "identified (contains names and phone numbers)"), file.path(dir, "README.txt"))
   }
