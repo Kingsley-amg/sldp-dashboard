@@ -114,7 +114,8 @@ export function buildSummary(D, codes = null) {
 <div style="font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#8a6d3b">SLDP pilot, Greater Accra · weekly summary</div>
 <h1 style="font-size:22px;margin:4px 0 2px">${esc(title)}</h1>
 <div style="color:#555;font-size:13px">Week of ${dlab(w1)} to ${dlab(addDays(w1, 6))} (compared with ${dlab(w0)} to ${dlab(addDays(w0, 6))}) · data as of ${esc(D.meta.pulled_at || D.meta.generated_at)} · pilot start ${esc(pilotStart)}</div>
-<p class="noprint" style="margin:12px 0"><a href="${DASHBOARD_URL}" style="color:#0b5cad">Open the dashboard</a> &nbsp;·&nbsp; <a href="#" onclick="window.print();return false" style="color:#0b5cad">Print or save as PDF</a></p>
+<p style="margin:12px 0;padding:10px 12px;background:#EAF3F2;border-left:3px solid #0E7C7B;color:#1D2733">The full <b>NMEP SLDP Pilot Monitoring Report</b> (PDF, with narrative, tables and charts) is attached to the e-mail and can also be downloaded from the dashboard.</p>
+<p class="noprint" style="margin:12px 0"><a href="${DASHBOARD_URL}data/report.pdf" style="color:#0b5cad">Download the full report (PDF)</a> &nbsp;·&nbsp; <a href="${DASHBOARD_URL}" style="color:#0b5cad">Open the dashboard</a> &nbsp;·&nbsp; <a href="#" onclick="window.print();return false" style="color:#0b5cad">Print or save as PDF</a></p>
 
 <h2 style="font-size:16px;margin:20px 0 8px">Needs attention</h2>
 <ul style="padding-left:18px;margin:0">${alerts.map(([l, t]) => `<li style="margin:4px 0;color:${l === "b" ? "#a12a1f" : l === "w" ? "#7a5a10" : "#1a7f37"}">${esc(t)}</li>`).join("")}</ul>

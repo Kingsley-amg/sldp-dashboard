@@ -84,6 +84,18 @@ jobs:
       - name: Build the weekly summary page
         run: node tools/weekly_summary.mjs docs/data/dashboard.json docs/data/summary.html
 
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: tools/report/requirements.txt
+
+      - name: Build the PDF report (whole pilot)
+        run: |
+          sudo apt-get install -y -qq libpango-1.0-0 libpangoft2-1.0-0 >/dev/null || true
+          pip install -q -r tools/report/requirements.txt
+          python tools/report/build_report.py docs/data/dashboard.json docs/data/report.pdf
+
       - name: Make sure no plain patient data is published
         run: |
           if grep -rlE 'GA-[0-9A-F]{8}' docs/ --include='*.json' | grep -v 'queue.enc.json'; then

@@ -32,6 +32,13 @@ jobs:
           node-version: 20
       - name: Install the mailer
         run: npm install --no-save --no-audit --no-fund nodemailer@6
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install the PDF report tools
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq libpango-1.0-0 libpangoft2-1.0-0 >/dev/null
+          pip install -q weasyprint matplotlib
       - name: Get the latest published dashboard data
         run: curl -fsSL "https://kingsley-amg.github.io/sldp-dashboard/data/dashboard.json?ts=$(date +%s)" -o dashboard.json
       - name: Send the weekly summaries
