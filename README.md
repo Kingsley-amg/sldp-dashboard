@@ -91,3 +91,11 @@ Test: Actions > Weekly digest > Run workflow, with your own address in "only_to"
 
 `config/facility_coords.csv` holds each facility's position. `precision` is `facility` (the building), `town` or
 `district` (approximate). Replace a row's `lat`/`lon` and set `precision` to `facility` when exact GPS points are available.
+
+## Merged and cleaned dataset (CSV, password-locked)
+
+`R/export_clean.R` merges and cleans the three forms every hour and writes a zip of CSV files
+(patients, CEM participants wide, visits, adverse events, Form 3 reports, data issues, codebook,
+read-me) in two versions: de-identified (Patient ID only) and identified (with names and phones).
+Each zip is encrypted with the `DATA_PASSWORD` secret (at least 10 characters, separate from
+`QUEUE_PASSWORD`) and downloaded from the Patient queue tab. Plain CSV files are never published.

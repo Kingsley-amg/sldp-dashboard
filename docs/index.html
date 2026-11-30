@@ -349,6 +349,15 @@ tr.click:hover td{background:var(--callout)}
     <form id="qForm" autocomplete="off"><input type="password" id="qPw" placeholder="Queue password" aria-label="Queue password"><button class="btn primary" type="submit">Open</button></form>
     <div class="err" id="qErr"></div>
   </div>
+  <div class="lockbox" id="dataBox" style="margin-top:16px">
+    <h3>Download the merged and cleaned dataset (CSV)</h3>
+    <p>All three forms merged, cleaned in R and linked by Patient ID: patients, CEM participants (Day 0 to Day 28 side by side), visits, adverse events, Form 3 reports, data issues, a codebook and a read-me, in one zip of CSV files. Rebuilt every hour. Enter the <b>data password</b> (separate from the queue password). It is checked in your browser and never sent anywhere.</p>
+    <form id="dForm" autocomplete="off"><input type="password" id="dPw" placeholder="Data password" aria-label="Data password">
+      <button class="btn primary" type="submit" data-v="deidentified">De-identified (no names or phones)</button>
+      <button class="btn" type="submit" data-v="identified">Identified (with names and phones)</button></form>
+    <p class="note" style="margin-top:8px">Use the de-identified file for analysis and sharing. The identified file is for the follow-up team only: keep it on a password-protected device and do not e-mail it.</p>
+    <div class="err" id="dErr"></div>
+  </div>
   <div id="qOpen" hidden>
     <p class="intro" id="qIntro"></p>
     <div class="qchips" id="qChips"></div>
@@ -1120,6 +1129,23 @@ async function unlockQueue(pw) {
   const txt = enc.gzip ? await new Response(new Blob([plain]).stream().pipeThrough(new DecompressionStream("gzip"))).text() : new TextDecoder().decode(plain);
   return JSON.parse(txt);
 }
+async function downloadData(pw, version) {
+  const enc = await (await fetch(`data/data_${version}.enc.json?v=` + Date.now(), { cache: "no-store" })).json();
+  if (!enc.available) throw new Error(enc.note || "The dataset is not published.");
+  const baseKey = await crypto.subtle.importKey("raw", new TextEncoder().encode(pw), "PBKDF2", false, ["deriveKey"]);
+  const key = await crypto.subtle.deriveKey({ name: "PBKDF2", salt: b64(enc.salt), iterations: enc.iter, hash: "SHA-256" }, baseKey, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
+  let plain; try { plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: b64(enc.iv) }, key, b64(enc.data)); } catch (e) { throw new Error("That password is not correct."); }
+  const a = el("a", { href: URL.createObjectURL(new Blob([plain], { type: "application/zip" })), download: enc.name || `SLDP_cleaned_data_${version}.zip` });
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+  return enc;
+}
+(() => { let which = "deidentified";
+  document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("#dForm button"); if (b) which = b.dataset.v; }, true);
+  document.addEventListener("submit", async e => { if (e.target.id !== "dForm") return; e.preventDefault();
+    const pw = $("dPw").value, err = $("dErr"); err.style.color = ""; err.textContent = "Preparing the download…";
+    try { const enc = await downloadData(pw, which); err.style.color = "var(--good)"; err.textContent = `Downloaded ${enc.name} (built ${String(enc.made || "").slice(0, 16).replace("T", " ")} GMT).`; }
+    catch (x) { err.style.color = ""; err.textContent = x.message; } });
+})();
 const QCAT = ["Overdue", "Due now", "Open adverse event", "No Day 0 CEM form", "Meets LTFU definition", "Upcoming (7 days)"];
 const qBase = c => c.replace(" (call back)", "");
 function queueRows() {

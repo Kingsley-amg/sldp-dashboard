@@ -68,6 +68,7 @@ jobs:
           SLDP_RAW_DIR: ${{ runner.temp }}/sldp_raw          # raw records and the plain queue never enter docs/
           SLDP_INCLUDE_TEST: ${{ vars.SLDP_INCLUDE_TEST }}   # repository variable; "true" shows training (TEST) records
           SLDP_PILOT_START: ${{ vars.SLDP_PILOT_START }}     # repository variable, e.g. 2026-10-01 (optional)
+          SLDP_EXPORT_DIR: ${{ runner.temp }}/sldp_export    # merged and cleaned CSV files (plain), never inside docs/
         run: Rscript R/build_dashboard_data.R
 
       - name: Encrypt the patient queue
@@ -75,6 +76,18 @@ jobs:
         env:
           QUEUE_PASSWORD: ${{ secrets.QUEUE_PASSWORD }}
         run: node tools/encrypt_queue.mjs "${{ runner.temp }}/sldp_raw/queue.json" docs/data/queue.enc.json
+
+      - name: Zip and encrypt the cleaned datasets (CSV)
+        if: steps.token.outputs.live == 'true'
+        env:
+          DATA_PASSWORD: ${{ secrets.DATA_PASSWORD }}
+        run: |
+          EX="${{ runner.temp }}/sldp_export"; D=$(date -u +%Y-%m-%d)
+          for v in deidentified identified; do
+            if [ -d "$EX/$v" ]; then (cd "$EX/$v" && zip -q -r "$EX/$v.zip" .); fi
+            node tools/encrypt_file.mjs "$EX/$v.zip" "docs/data/data_$v.enc.json" "SLDP_cleaned_data_${v}_$D.zip"
+          done
+          rm -rf "$EX"
 
       - uses: actions/setup-node@v4
         if: steps.token.outputs.live != 'true'
@@ -98,9 +111,10 @@ jobs:
 
       - name: Make sure no plain patient data is published
         run: |
-          if grep -rlE 'GA-[0-9A-F]{8}' docs/ --include='*.json' | grep -v 'queue.enc.json'; then
+          if grep -rlE 'GA-[0-9A-F]{8}' docs/ --include='*.json' | grep -vE 'queue.enc.json|data_(de)?identified.enc.json'; then
             echo "::error::Patient IDs found in docs/. Not publishing."; exit 1; fi
           test ! -e docs/data/queue.json
+          if ls docs/data/*.csv docs/data/*.zip 2>/dev/null | grep -q .; then echo "::error::Plain data files in docs/."; exit 1; fi
 
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

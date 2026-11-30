@@ -283,3 +283,4 @@ if (length(hit)) stop("A patient name appears in the dashboard JSON; not publish
 dir.create(dirname(OUT_JSON), recursive = TRUE, showWarnings = FALSE)
 writeLines(txt, OUT_JSON)
 log_msg("wrote ", OUT_JSON, " (", round(file.size(OUT_JSON) / 1024, 1), " KB)")
+source(file.path("R", "export_clean.R"))   # merged and cleaned CSV files, only when SLDP_EXPORT_DIR is set
