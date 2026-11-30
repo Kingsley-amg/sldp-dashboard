@@ -28,7 +28,12 @@ USE_CACHE   <- isTRUE(params$use_cache)
 DROP_TEST   <- isTRUE(params$drop_test)
 LOCAL_TZ    <- "Africa/Accra"
 TODAY       <- if (nzchar(Sys.getenv("SLDP_TODAY"))) as.Date(Sys.getenv("SLDP_TODAY")) else as.Date(lubridate::with_tz(Sys.time(), LOCAL_TZ))
-PILOT_START <- as.Date(params$pilot_start)
+# Pilot start: the SLDP_PILOT_START repo variable when set; otherwise the first registration date
+# on or after PILOT_FLOOR (worked out once Form 1 is read, below).
+PILOT_FLOOR <- as.Date("2026-10-01")
+PILOT_SET   <- !is.null(params$pilot_start) && nzchar(params$pilot_start)
+PILOT_START <- if (PILOT_SET) as.Date(params$pilot_start) else PILOT_FLOOR
+PILOT_START_SOURCE <- if (PILOT_SET) "set" else "first registration"
 
 # ---- Protocol constants (CEM protocol, Greater Accra SLDP pilot) -------------------
 HB_DROP_ALERT     <- 2        # g/dL fall Day 0 to Day 3 = safety signal
@@ -231,7 +236,11 @@ dup_people <- reg |> filter(!is.na(registration_date)) |>
          id_prev = lag(patient_id), id_next = lead(patient_id)) |>
   filter((!is.na(gap_prev) & gap_prev <= 28 & id_prev != patient_id) | (!is.na(gap_next) & gap_next <= 28 & id_next != patient_id)) |> ungroup()
 add_issue(dup_people, "Form 1", "Possible duplicate registration (same name, phone and facility within 28 days, different ID)", "Major")
-add_issue(reg |> filter(registration_date > TODAY | registration_date < PILOT_START), "Form 1", "Registration date outside the pilot period", "Major")
+if (!PILOT_SET) {
+  first_reg <- suppressWarnings(min(reg$registration_date[reg$registration_date >= PILOT_FLOOR & reg$registration_date <= TODAY], na.rm = TRUE))
+  PILOT_START <- if (is.finite(first_reg)) first_reg else TODAY
+}
+add_issue(reg |> filter(registration_date > TODAY | registration_date < (if (PILOT_SET) PILOT_START else PILOT_FLOOR)), "Form 1", "Registration date outside the pilot period", "Major")
 add_issue(reg |> filter(sldp_given, is.na(pq_date)), "Form 1", "Primaquine given but no date and time", "Critical")
 add_issue(reg |> filter(sldp_given, dose_flag %in% "yes"), "Form 1", "Primaquine dose does not match either dosing table (confirmed by officer)", "Major")
 add_issue(reg |> filter(cem_in, is.na(phone_final)), "Form 1", "CEM participant without a phone number", "Major")

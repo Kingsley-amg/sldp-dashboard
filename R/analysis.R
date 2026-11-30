@@ -327,8 +327,9 @@ A$q_d3par <- safely("q_d3par", OBJ6, "Day 3 parasitology (repeat test)", "Share 
 # PILOT TARGETS: protocol performance indicators
 # ============================================================================
 OBJ0 <- "Pilot targets"
+MIN_N_JUDGE <- 30   # below this denominator a target is shown as "Too early" rather than Met / Not met
 A$t_targets <- safely("t_targets", OBJ0, "Pilot performance indicators against their targets",
-  "Whole pilot, all sites. Proportions with exact binomial 95% CI. For targets of the form \"above X%\" a one-sided exact binomial test asks whether the indicator is above the target (\"below X%\": below it). For 100% targets the number of exceptions is shown instead of a test.",
+  "Whole pilot, all sites. Proportions with exact binomial 95% CI. With fewer than 30 patients in the denominator the status reads \"Too early\" (unless an exception or a serious event has already occurred). For targets of the form \"above X%\" a one-sided exact binomial test asks whether the indicator is above the target (\"below X%\": below it). For 100% targets the number of exceptions is shown instead of a test.",
   "Runs once patients have been registered.", {
   need(nrow(reg) > 0)
   pfc <- sum(reg$pf); giv <- sum(reg$sldp_given); eli <- sum(reg$eligible)
@@ -348,6 +349,8 @@ A$t_targets <- safely("t_targets", OBJ0, "Pilot performance indicators against t
             else paste0(n - x, " exception(s)")
     status <- if (dir == "gt") st(v, function(z) z >= thr, function(z) z >= thr - 10) else if (dir == "lt") st(v, function(z) z < thr, function(z) z < 2 * thr)
               else st(v, function(z) z >= 100, function(z) z >= 95)
+    # Too few patients to judge: keep the figure, hold the verdict (an exception or an event already counts)
+    if (n < MIN_N_JUDGE && !(dir == "eq" && x < n) && !(dir == "lt" && x > 0)) status <- "Too early"
     tibble(Indicator = ind, Target = target, Achieved = sprintf("%.1f%%", v), `n / N` = paste(format(x, big.mark = ","), "/", format(n, big.mark = ",")),
            `95% CI` = fmt_ci(ci[2], ci[3], 1), Status = status, Test = paste0(test, if (nzchar(note)) paste0(" · ", note) else ""))
   }
@@ -358,7 +361,7 @@ A$t_targets <- safely("t_targets", OBJ0, "Pilot performance indicators against t
     row("SLDP coverage (of P. falciparum cases)", "above 80%", giv, pfc, "gt", 80, sprintf("of eligible: %.1f%%", if (eli) 100 * giv / eli else NA)),
     row("Serious adverse event rate (CEM participants)", "below 0.5%", sae, nrow(fol), "lt", 0.5),
     row("Pre-screening compliance (given SLDP after a passed screen)", "100%", scr, giv, "eq", 100),
-    row("DOT compliance (dose observed)", "above 95%", dot, giv, "gt", 95),
+    row("DOT compliance (dose observed)", "above 95%", dot, giv, "gt", 95, sprintf("%d not observed, %d not recorded", sum(reg$sldp_given & reg$dot %in% "no"), sum(reg$sldp_given & !reg$dot %in% c("yes", "no")))),
     row("ADR reporting (adverse events reported)", "100%", rep_n, nrow(ev), "eq", 100, sprintf("on time: %d of %d", ont, nrow(ev))),
     cnt("CEM enrolment: Day 0 completed", d0),
     cnt("CEM enrolment: Day 3 FBC done", d3),
@@ -366,7 +369,7 @@ A$t_targets <- safely("t_targets", OBJ0, "Pilot performance indicators against t
   met <- t$Indicator[t$Status %in% c("Met", "On track")]; miss <- t$Indicator[t$Status %in% c("Not met", "Behind")]
   done("t_targets", OBJ0, "Pilot performance indicators against their targets",
        sprintf("Pilot start %s; %.1f of %d enrolment months elapsed.", format(PILOT_START), months, ENROL_MONTHS), t,
-       paste0(length(met), " of ", nrow(t), " indicators met or on track.", if (length(miss)) paste0(" Not met or behind: ", paste(miss, collapse = "; "), ".") else ""))
+       paste0(length(met), " of ", nrow(t), " indicators met or on track", if (any(t$Status == "Too early")) paste0("; ", sum(t$Status == "Too early"), " too early to judge") else "", ".", if (length(miss)) paste0(" Not met or behind: ", paste(miss, collapse = "; "), ".") else ""))
 })
 
 # Pilot targets first

@@ -16,7 +16,7 @@
 params <- list(
   use_cache   = tolower(Sys.getenv("SLDP_USE_CACHE", "false")) == "true",
   drop_test   = tolower(Sys.getenv("SLDP_INCLUDE_TEST", "false")) != "true",   # repo variable SLDP_INCLUDE_TEST=true shows training records
-  pilot_start = if (nzchar(Sys.getenv("SLDP_PILOT_START"))) Sys.getenv("SLDP_PILOT_START") else "2026-10-01",   # repo variable SLDP_PILOT_START
+  pilot_start = Sys.getenv("SLDP_PILOT_START"),   # repo variable SLDP_PILOT_START; blank = date of the first registration
   kobo_server = Sys.getenv("KOBO_SERVER", "https://eu.kobotoolbox.org"))
 OUT_JSON <- Sys.getenv("SLDP_OUT_JSON", file.path("docs", "data", "dashboard.json"))
 IS_DEMO  <- tolower(Sys.getenv("SLDP_DEMO", "false")) == "true"   # TRUE only for the synthetic-data preview
@@ -28,6 +28,7 @@ QUEUE_JSON <- Sys.getenv("SLDP_QUEUE_JSON", file.path(DIR_RAW, "queue.json"))
 wk   <- function(d) format(lubridate::floor_date(d, "week", week_start = 1), "%Y-%m-%d")
 cols <- function(df) if (is.null(df) || nrow(df) == 0) list() else as.list(as.data.frame(df, stringsAsFactors = FALSE))
 chr  <- function(x) as.character(x)
+format_or_na <- function(d) if (length(d)) format(max(d)) else NA_character_
 known_fac <- function(f) as.character(ifelse(!is.na(f) & f %in% fac_map$facility, f, "unknown"))
 
 # ---- Facilities (all pilot sites, with targets) ----------------------------------
@@ -39,10 +40,10 @@ facilities <- fac_map |> transmute(code = facility, label = facility_lbl, distri
 # 1. Enrolment, screening and treatment cascade (Form 1)
 # ============================================================================
 r <- reg |> mutate(f = known_fac(facility), w = wk(registration_date), age = coalesce(chr(age_group), "Not recorded"), sex = coalesce(sex, "unknown"))
-reg_cube <- r |> mutate(el_ = eligible, pf_ = pf) |> group_by(f, w, age, sex) |>
+reg_cube <- r |> mutate(el_ = eligible, pf_ = pf, dot_ = dot) |> group_by(f, w, age, sex) |>
   summarise(registered = n(), tested = sum(test_done %in% "yes"), pf = sum(pf_), eligible = sum(el_), act = sum(el_ & act_given),
             accepted = sum(el_ & act_given & pq_accepted %in% "yes"), given = sum(sldp_given), cem_offered = sum(sldp_given & cem_site),
-            enrolled = sum(cem_in), dose_ok = sum(dose_ok), dose_flag = sum(sldp_given & dose_flag %in% "yes"), dot = sum(sldp_given & dot %in% "yes"), given_screened = sum(sldp_given & el_ & pf_),
+            enrolled = sum(cem_in), dose_ok = sum(dose_ok), dose_flag = sum(sldp_given & dose_flag %in% "yes"), dot = sum(sldp_given & dot_ %in% "yes"), dot_no = sum(sldp_given & dot_ %in% "no"), dot_nr = sum(sldp_given & !dot_ %in% c("yes", "no")), given_screened = sum(sldp_given & el_ & pf_),
             counselled = sum(sldp_given & counselled %in% "yes"), .groups = "drop")
 not_elig <- r |> filter(!eligible) |> count(f, w, reason = not_elig_reason, name = "n")
 refusal  <- r |> filter(pq_accepted %in% "no") |> select(f, w, pq_not_given_reasons) |> tidyr::separate_rows(pq_not_given_reasons, sep = " ") |>
@@ -50,6 +51,8 @@ refusal  <- r |> filter(pq_accepted %in% "no") |> select(f, w, pq_not_given_reas
 not_disp <- r |> filter(pq_given %in% "no" | (eligible & !act_given)) |>
   mutate(reason = if_else(pq_given %in% "no", paste("Primaquine:", coalesce(lbl("registration", "pq_nd", pq_nd_reason), "not recorded")),
                           paste("ACT:", coalesce(lbl("registration", "act_nd", act_not_dispensed_reason), "not recorded")))) |> count(f, w, reason, name = "n")
+dot_reason <- r |> filter(sldp_given, dot %in% "no") |> select(f, w, dot_reasons) |> tidyr::separate_rows(dot_reasons, sep = " ") |>
+  mutate(reason = coalesce(lbl("registration", "dot_reason", na_if(as.character(dot_reasons), "")), "Not recorded")) |> count(f, w, reason, name = "n")
 tests <- r |> filter(test_done %in% "yes") |> count(f, w, test = coalesce(lbl("registration", "test", test_type), "Not recorded"), pf, name = "n")
 act_cube <- r |> filter(act_given) |> count(f, w, act = coalesce(lbl("registration", "act", act_type), "Not recorded"), name = "n")
 dose <- r |> filter(sldp_given) |>
@@ -141,6 +144,13 @@ subs_week <- bind_rows(reg |> transmute(form = "Form 1", f = facility, d = submi
                        visits |> transmute(form = "Form 2", f = facility, d = submission_date),
                        adr |> transmute(form = "Form 3", f = facility, d = submission_date)) |>
   filter(!is.na(d)) |> count(f = known_fac(f), w = wk(d), form, name = "n")
+# Last data received from each facility (dates only, no records), to spot sites that have gone quiet
+fac_activity <- bind_rows(reg |> transmute(form = "Form 1", f = facility, d = submission_date),
+                          visits |> transmute(form = "Form 2", f = facility, d = submission_date),
+                          adr |> transmute(form = "Form 3", f = facility, d = submission_date)) |>
+  filter(!is.na(d), d <= TODAY) |> mutate(f = known_fac(f)) |> group_by(f) |>
+  summarise(last = format(max(d)), last_f1 = format_or_na(d[form == "Form 1"]), last_f2 = format_or_na(d[form == "Form 2"]),
+            first = format(min(d)), n7 = sum(d > TODAY - 7), n = n(), .groups = "drop")
 entry_lag <- bind_rows(reg |> transmute(form = "Form 1", f = facility, lag = as.numeric(submission_date - registration_date)),
                        visits |> transmute(form = "Form 2", f = facility, lag = as.numeric(submission_date - visit_date))) |>
   filter(!is.na(lag)) |> count(f = known_fac(f), form, lag = chr(cut(lag, c(-Inf, 0, 1, 3, 7, Inf), labels = c("Same day", "1 day", "2-3 days", "4-7 days", "Over 7 days"))), name = "n")
@@ -148,7 +158,7 @@ fld <- function(df, form, vars) purrr::map_dfr(names(vars), function(v) tibble(f
   group_by(form, f, field) |> summarise(n = n(), missing = sum(missing), .groups = "drop")
 completeness <- bind_rows(fld(reg, "Form 1", c(weight = "Weight", phone = "Phone number", age_months = "Age")),
                           fld(reg |> filter(sldp_given), "Form 1", c(pq_date = "Primaquine date and time", pq_dose = "Primaquine dose")),
-                          fld(reg |> filter(cem_in), "Form 1", c(alt_contact_phone = "Alternative contact phone")),
+                          fld(reg |> filter(cem_in, !alt_contact_any %in% "no"), "Form 1", c(alt_contact_phone = "Alternative contact phone")),   # "no alternative contact" is not missing
                           fld(visits |> filter(visit == "d0", done), "Form 2", c(f_hb = "Day 0 Hb", g6pd_status = "G6PD status")),
                           fld(visits |> filter(visit == "d3", done), "Form 2", c(g_hb = "Day 3 Hb")))
 versions <- bind_rows(reg |> count(form = "Form 1", version = `__version__`), visits |> count(form = "Form 2", version = `__version__`),
@@ -199,7 +209,7 @@ log_msg("queue: ", nrow(queue), " rows written to ", QUEUE_JSON, " (private; enc
 # ============================================================================
 out <- list(
   meta = list(generated_at = format(Sys.time(), "%Y-%m-%d %H:%M", tz = LOCAL_TZ), pulled_at = raw$registration$pulled_at %||% NA,
-              today = format(TODAY), pilot_start = format(PILOT_START), is_demo = IS_DEMO, includes_test = !DROP_TEST,
+              today = format(TODAY), pilot_start = format(PILOT_START), pilot_start_source = PILOT_START_SOURCE, is_demo = IS_DEMO, includes_test = !DROP_TEST,
               test_excluded = as.list(if (DROP_TEST) n_test else n_test * 0),
               protocol = list(sample_size = ENROL_TOTAL, enrol_months = ENROL_MONTHS, hb_drop = HB_DROP_ALERT, serious_days = SERIOUS_REPORT_D,
                               other_days = OTHER_REPORT_D, ltfu_missed = LTFU_MISSED),
@@ -207,7 +217,7 @@ out <- list(
               counts = list(registered = nrow(reg), cohort = nrow(cohort), contacts = nrow(visits), cem_events = nrow(cem_events),
                             spont_reports = nrow(adr), spont_events = nrow(adr_events), exposures = nrow(exposures) + sum(cohort$preg_found), queue = nrow(queue))),
   facilities = cols(facilities),
-  reg = cols(reg_cube), not_elig = cols(not_elig), refusal = cols(refusal), not_disp = cols(not_disp), tests = cols(tests), act = cols(act_cube),
+  reg = cols(reg_cube), not_elig = cols(not_elig), refusal = cols(refusal), dot_reason = cols(dot_reason), not_disp = cols(not_disp), tests = cols(tests), act = cols(act_cube),
   dose_basis = cols(dose_basis), dose_band = cols(dose_band), mgkg_hist = cols(mgkg_hist), enrol_day = cols(enrol_day),
   fu = cols(fu_cube), fu_time = cols(fu_time), overdue_age = cols(overdue_age), calls = cols(calls), attempts = cols(attempts_needed),
   contacts_week = cols(contacts_week), exits = cols(exits_cube), consent = cols(consent_cube),
@@ -215,7 +225,7 @@ out <- list(
   spont = cols(spont), exposure = cols(exposure_cube), safety = cols(safety_cube), hb_hist = cols(hb_hist), hb_grades = cols(hb_grades), symptoms = cols(symptoms),
   queue = cols(queue_cube),
   analysis = analysis_out,
-  dq = cols(dq), subs_week = cols(subs_week), entry_lag = cols(entry_lag), completeness = cols(completeness), versions = cols(versions))
+  dq = cols(dq), subs_week = cols(subs_week), fac_activity = cols(fac_activity), entry_lag = cols(entry_lag), completeness = cols(completeness), versions = cols(versions))
 
 # Last safety net: refuse to publish if any identifier slipped in
 txt <- jsonlite::toJSON(out, auto_unbox = TRUE, na = "null", digits = 4)

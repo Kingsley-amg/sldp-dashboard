@@ -46,7 +46,7 @@ Until the `KOBO_TOKEN` secret is set, the site shows demonstration data, with a 
 
 1. **Kobo token:** Settings > Secrets and variables > Actions > New repository secret. Name `KOBO_TOKEN`, value: your Kobo API key (Kobo > Account settings > Security).
 2. **Queue password:** same place, new secret named `QUEUE_PASSWORD`. At least 10 characters.
-3. **Pilot start date:** Settings > Secrets and variables > Actions > Variables > New repository variable `SLDP_PILOT_START` (for example `2026-12-01`). It sets the enrolment clock for "expected by today". Default: 2026-10-01.
+3. **Pilot start date:** Settings > Secrets and variables > Actions > Variables > New repository variable `SLDP_PILOT_START` (for example `2026-12-01`). It sets the enrolment clock for "expected by today". If it is not set, the dashboard uses the date of the first registration in Form 1 (the header shows "(first registration)").
 4. **Pages:** Settings > Pages > Build and deployment > Source: **GitHub Actions**.
 5. **First update:** Actions > Update SLDP dashboard > Run workflow.
 

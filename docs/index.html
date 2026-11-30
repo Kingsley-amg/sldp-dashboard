@@ -162,14 +162,14 @@ footer{max-width:1400px;margin:0 auto;padding:0 32px 32px;font-size:12.5px;color
 <!-- ============ OVERVIEW ============ -->
 <section class="tab on" id="t-overview">
   <p class="intro">Where the pilot stands today for the selected sites and period: enrolment, treatment, follow-up, safety and the work waiting for the CEM teams. Registration and safety counts follow the period filter; follow-up status always describes today's position.</p>
-  <div class="card" style="margin-bottom:16px"><h3>Pilot targets</h3><p class="note">Performance indicators set for the pilot. Registration-based indicators follow the period filter; CEM indicators cover all dates. Thresholds are in Methods.</p><div class="twrap" id="tbPilotTargets"></div></div>
+  <div class="card" style="margin-bottom:16px"><h3>Pilot targets</h3><p class="note">Performance indicators set for the pilot. Registration-based indicators follow the period filter; CEM indicators cover all dates. "Too early" means fewer than 30 patients so far, too few to judge. Thresholds are in Methods.</p><div class="twrap" id="tbPilotTargets"></div></div>
   <div class="kpis" id="kpiOverview"></div>
   <div class="grid">
     <div class="card c5"><h3>Needs attention</h3><p class="note">Generated from today's data</p><ul class="alerts" id="alerts"></ul></div>
     <div class="card c7"><h3>CEM enrolment against the protocol target</h3><p class="note">Cumulative participants enrolled in CEM; dashed line: target of 1,500 over 5 months (302 per month)<span class="tag">All dates</span></p><div class="chart" id="chEnrolCum"></div></div>
     <div class="card c7"><h3>Weekly registrations and treatment</h3><p class="note">Patients registered, given primaquine and enrolled in CEM, by week of registration</p><div class="chart" id="chRegWeek"></div></div>
     <div class="card c5"><h3>Follow-up queue today</h3><p class="note">Scheduled contacts by visit. Names and phone numbers are in the locked Patient queue tab.</p><div class="chart" id="chQueue"></div></div>
-    <div class="card c12"><h3>Facility scorecard</h3><p class="note">Every pilot facility. Click a column heading to sort. Thresholds are in Methods.</p><div class="twrap" id="tbScore"></div></div>
+    <div class="card c12"><h3>Facility scorecard</h3><p class="note">Every pilot facility, one row each, to see which sites need a supervision visit. Click a column heading to sort (for example by Last data or DOT). Thresholds are in Methods.</p><div class="twrap" id="tbScore"></div></div>
   </div>
 </section>
 
@@ -208,6 +208,8 @@ footer{max-width:1400px;margin:0 auto;padding:0 32px 32px;font-size:12.5px;color
     <div class="card c6"><h3>Dose received per kilogram</h3><p class="note">mg of primaquine base per kg of body weight; dashed line at the 0.25 mg/kg reference<span class="tag">Period filter does not apply</span></p><div class="chart" id="chMgkg"></div></div>
     <div class="card c7"><h3>Dose given by weight band</h3><p class="note">Tablet fraction dispensed in each weight band<span class="tag">Period filter does not apply</span></p><div class="chart" id="chDoseBand"></div></div>
     <div class="card c5"><h3>ACT dispensed</h3><div class="chart" id="chAct"></div></div>
+    <div class="card c5"><h3>Was the dose directly observed?</h3><p class="note">Patients given primaquine. "Not recorded" means the DOT question was left blank, which is a recording problem rather than a practice problem.</p><div class="chart" id="chDot"></div></div>
+    <div class="card c7"><h3>Why the dose was not observed</h3><p class="note">Reasons given in Form 1 when the dose was not taken in front of the officer; more than one reason allowed</p><div class="chart" id="chDotReason"></div></div>
     <div class="card c12"><h3>Dosing practice by facility</h3><div class="twrap" id="tbDosing"></div></div>
   </div>
 </section>
@@ -280,6 +282,7 @@ footer{max-width:1400px;margin:0 auto;padding:0 32px 32px;font-size:12.5px;color
   <div class="kpis" id="kpiQuality"></div>
   <div class="grid">
     <div class="card c12"><h3>Issues by check</h3><div class="twrap" id="tbIssues"></div></div>
+    <div class="card c12"><h3>Facility reporting</h3><p class="note">When each facility last sent data, from any form. "Quiet" means the facility has sent data before but nothing in the last 7 days; follow up with the site. Click a column heading to sort.<span class="tag">All dates</span></p><div class="twrap" id="tbFacActivity"></div></div>
     <div class="card c7"><h3>Submissions per week by form</h3><div class="chart" id="chSubs"></div></div>
     <div class="card c5"><h3>Time from contact to data entry</h3><p class="note">Days between the visit or registration date and submission</p><div class="chart" id="chLag"></div></div>
     <div class="card c7"><h3>Completeness of key fields</h3><div class="twrap" id="tbComplete"></div></div>
@@ -328,7 +331,7 @@ footer{max-width:1400px;margin:0 auto;padding:0 32px 32px;font-size:12.5px;color
       <dt>Inadvertent exposure</dt><dd>Primaquine given to someone who should not have had it (pregnant, breastfeeding a baby under 1, a baby under 1, or allergic). Reported in Form 3, or in Form 2 when a CEM participant finds out she is pregnant.</dd>
       <dt>Lost to follow-up</dt><dd>Two unsuccessful scheduled follow-ups (protocol). The queue lists participants who meet this definition so the team can confirm and record the disposition.</dd>
       <dt>Reporting deadlines</dt><dd>FDA: serious ADRs within 7 days of onset, other ADRs within 28 days.</dd>
-      <dt>Pilot targets</dt><dd>SLDP coverage above 80% of P. falciparum cases; serious adverse event rate below 0.5% of CEM participants; pre-screening compliance 100% (everyone given SLDP passed the eligibility screen); DOT compliance above 95%; ADR reporting 100% (every adverse event reported to the CEM focal person or through Form 3); CEM enrolment of 1,500 with a completed Day 0 visit and 1,500 with a Day 3 full blood count; consenting 100% (patients enrolled for CEM in Form 1 who consented at Day 0). Status: Met; Close (within 10 percentage points of an "above" target, 95% or more of a 100% target, or under twice a "below" target); Not met. Enrolment: On track at 90% or more of the number expected by today, Close at 70% or more, otherwise Behind.</dd>
+      <dt>Pilot targets</dt><dd>SLDP coverage above 80% of P. falciparum cases; serious adverse event rate below 0.5% of CEM participants; pre-screening compliance 100% (everyone given SLDP passed the eligibility screen); DOT compliance above 95%; ADR reporting 100% (every adverse event reported to the CEM focal person or through Form 3); CEM enrolment of 1,500 with a completed Day 0 visit and 1,500 with a Day 3 full blood count, compared with the number expected by today (5 months of enrolment counted from the pilot start: the SLDP_PILOT_START repository variable if set, otherwise the date of the first registration); consenting 100% (patients enrolled for CEM in Form 1 who consented at Day 0). Status: Met; Close (within 10 percentage points of an "above" target, 95% or more of a 100% target, or under twice a "below" target); Not met; Too early (fewer than 30 patients in the denominator, unless an exception or a serious event has already occurred). Enrolment: On track at 90% or more of the number expected by today, Close at 70% or more, otherwise Behind.</dd>
       <dt>Scorecard thresholds</dt><dd>Green on target, amber below target, red needs action. Coverage of eligible patients: 90% / 75%. Follow-up completion: 90% / 75%. Enrolment against expected: 90% / 70%. Reporting on time: 95% / 80%.</dd>
     </dl></div>
     <div class="card c12"><h3>Statistical methods</h3><dl class="defs">
@@ -456,6 +459,10 @@ const SC = () => ({ "Completed": css("--good"), "Due now": css("--warning"), "Ov
   "Not yet due": css("--neutral"), "Exited": css("--neutral-2"), "No Day 0 date": css("--s4") });
 const INT = () => ({ "Mild": css("--seq2"), "Moderate": css("--warning"), "Severe": css("--critical"), "Not recorded": css("--neutral") });
 const VIS = [["d0", "Day 0"], ["d3", "Day 3"], ["d7", "Day 7"], ["d14", "Day 14"], ["d28", "Day 28"]];
+const daysAgo = d => d ? Math.round((new Date(D.meta.today + "T00:00:00Z") - new Date(d + "T00:00:00Z")) / 864e5) : null;
+const QUIET_DAYS = 7;   // a facility that has reported before but sent nothing for this many days is "Quiet"
+const facState = a => !a ? "Never reported" : daysAgo(a.last) >= QUIET_DAYS ? "Quiet" : "Reporting";
+const MIN_N_JUDGE = 30;   // fewer patients than this: a target reads "Too early" instead of Met / Not met
 const monthsElapsed = () => { const s = new Date(D.meta.pilot_start + "T00:00:00Z"), t = new Date(D.meta.today + "T00:00:00Z"); return Math.max(0, Math.min(D.meta.protocol.enrol_months, (t - s) / 864e5 / 30.4375)); };
 
 /* ---------- OVERVIEW ---------- */
@@ -492,6 +499,10 @@ function renderOverview() {
   if (hbd) add("b", `${fmtN(hbd)} participant(s) with a fall in Hb of 2 g/dL or more between Day 0 and Day 3.`);
   const expo = sum(F("exposure", false)); if (expo) add("b", `${fmtN(expo)} inadvertent exposure(s) to primaquine (for example pregnancy found after treatment). Report and follow up each one.`);
   if (crit) add("b", `${fmtN(crit)} critical data issue(s). See Data quality.`);
+  const actM = new Map(rows(D.fac_activity).map(r => [r.f, r])), selA = FAC().filter(f => sel.has(f.code) && f.code !== "unknown");
+  const quiet = selA.filter(f => facState(actM.get(f.code)) === "Quiet"), never = selA.filter(f => !actM.get(f.code));
+  if (quiet.length) add("w", `No data for ${QUIET_DAYS} days or more from ${quiet.length} facilit${quiet.length > 1 ? "ies" : "y"} that reported before: ${quiet.map(f => `${f.label} (${daysAgo(actM.get(f.code).last)} days)`).join(", ")}. Call the site.`);
+  if (never.length && never.length < selA.length) add("w", `${never.length} of ${selA.length} facilities have not sent any data yet${never.filter(f => f.cem_site).length ? `, including ${never.filter(f => f.cem_site).length} CEM site(s): ${never.filter(f => f.cem_site).map(f => f.label).join(", ")}` : ""}. See Facility reporting in Data quality.`);
   const behind = facs.filter(f => { const e = Math.min(f.target_total, f.target_month * monthsElapsed()); const n = sum(F("enrol_day", false).filter(r => r.f === f.code)); return e >= 5 && n < 0.7 * e; });
   if (behind.length) add("w", `Behind enrolment target (below 70% of expected): ${behind.map(f => f.label).join(", ")}.`);
   const declined = sum(rg, "eligible") - sum(rg, "accepted") - (sum(rg, "eligible") - sum(rg, "act")); if (elig && pct(declined, elig) > 10) add("w", `${fmtP(pct(declined, elig))} of eligible patients declined primaquine. See the refusal reasons.`);
@@ -508,6 +519,7 @@ function renderOverview() {
   draw("chQueue", barOpt(VIS.map(v => v[1]), qs.map(s => ({ name: s, data: VIS.map(([v]) => sum(qc.filter(r => r.visit === v && r.status === s))), itemStyle: { color: SC()[s] } })), { stack: true }));
 
   // Scorecard
+  const allCs = rows(D.consent), allLg = rows(D.entry_lag), actS = new Map(rows(D.fac_activity).map(r => [r.f, r]));
   const allReg = rows(D.reg).filter(r => r.w >= weekFrom()), allFu = rows(D.fu), allSafe = rows(D.safety), allDq = rows(D.dq), allEnr = rows(D.enrol_day);
   const data = FAC().filter(f => sel.has(f.code) && f.code !== "unknown").map(f => {
     const R = allReg.filter(r => r.f === f.code), U = allFu.filter(r => r.f === f.code && ["Completed", "Due now", "Overdue", "Missed"].includes(r.status)), S = allSafe.filter(r => r.f === f.code);
@@ -516,11 +528,16 @@ function renderOverview() {
       "Given SLDP": sum(R, "given"), "Coverage": pct(sum(R, "given"), sum(R, "eligible")), "Enrolled (all dates)": f.cem_site ? en : null,
       "vs expected": exp ? pct(en, exp) : null, "Follow-up done": pct(sum(U.filter(r => r.status === "Completed")), sum(U)),
       "Overdue": f.cem_site ? sum(U.filter(r => r.status === "Overdue")) : null, "AE %": f.cem_site ? pct(sum(S, "ae"), sum(S, "n")) : null,
-      "Issues": sum(allDq.filter(r => r.f === f.code)) };
+      "Issues": sum(allDq.filter(r => r.f === f.code)),
+      "DOT": pct(sum(R, "dot"), sum(R, "given")), "Day 0 form done": f.cem_site ? pct(sum(allCs.filter(r => r.f === f.code && r.consent !== "No Day 0 form yet")), sum(allCs.filter(r => r.f === f.code))) : null,
+      "Entered within 1 day": pct(sum(allLg.filter(r => r.f === f.code && ["Same day", "1 day"].includes(r.lag))), sum(allLg.filter(r => r.f === f.code))),
+      "Last data (days ago)": actS.get(f.code) ? daysAgo(actS.get(f.code).last) : null };
   });
   table("tbScore", [{ label: "Facility" }, { label: "District" }, { label: "Type" }, { label: "Registered", num: 1 }, { label: "Eligible", num: 1 }, { label: "Given SLDP", num: 1 },
     { label: "Coverage", num: 1, chip: [90, 75], fmt: fmtP }, { label: "Enrolled (all dates)", num: 1 }, { label: "vs expected", num: 1, chip: [90, 70], fmt: fmtP },
-    { label: "Follow-up done", num: 1, chip: [90, 75], fmt: fmtP }, { label: "Overdue", num: 1 }, { label: "AE %", num: 1, fmt: fmtP }, { label: "Issues", num: 1 }], data, { sortable: true });
+    { label: "Follow-up done", num: 1, chip: [90, 75], fmt: fmtP }, { label: "Overdue", num: 1 }, { label: "AE %", num: 1, fmt: fmtP },
+    { label: "DOT", num: 1, chip: [95, 85], fmt: fmtP }, { label: "Day 0 form done", num: 1, chip: [95, 80], fmt: fmtP }, { label: "Entered within 1 day", num: 1, chip: [90, 70], fmt: fmtP },
+    { label: "Last data (days ago)", num: 1, fmt: v => v == null ? "Never" : v === 0 ? "Today" : String(v) }, { label: "Issues", num: 1 }], data, { sortable: true });
 }
 function renderPilotTargets() {
   const rg = F("reg"), sf = F("safety", false), ev = F("ev"), cs = F("consent", false), sel = selectedFacilities();
@@ -531,6 +548,7 @@ function renderPilotTargets() {
     const v = n ? 100 * x / n : null, ci = n ? exactCI(x, n) : null;
     let status = "No data";
     if (v != null) status = dir === "gt" ? (v >= thr ? "Met" : v >= thr - 10 ? "Close" : "Not met") : dir === "lt" ? (v < thr ? "Met" : v < 2 * thr ? "Close" : "Not met") : (v >= 100 ? "Met" : v >= 95 ? "Close" : "Not met");
+    if (v != null && n < MIN_N_JUDGE && !(dir === "eq" && x < n) && !(dir === "lt" && x > 0)) status = "Too early";
     return { "Indicator": ind, "Target": target, "Achieved": v == null ? "–" : v.toFixed(1) + "%", "n / N": `${fmtN(x)} / ${fmtN(n)}`,
       "95% CI": ci ? `${ci[0].toFixed(1)} to ${ci[1].toFixed(1)}` : "–", "Status": status, "Notes": note || (dir === "eq" && n ? `${fmtN(n - x)} exception(s)` : "") };
   };
@@ -541,12 +559,12 @@ function renderPilotTargets() {
     prop("SLDP coverage (of P. falciparum cases)", "above 80%", S("given"), S("pf"), "gt", 80, `of eligible: ${fmtP(pct(S("given"), S("eligible")))}`),
     prop("Serious adverse event rate (CEM participants)", "below 0.5%", S("sae", sf), S("n", sf), "lt", 0.5, "all dates"),
     prop("Pre-screening compliance", "100%", S("given_screened"), S("given"), "eq", 100),
-    prop("DOT compliance", "above 95%", S("dot"), S("given"), "gt", 95),
+    prop("DOT compliance", "above 95%", S("dot"), S("given"), "gt", 95, `${fmtN(S("dot_no"))} not observed · ${fmtN(S("dot_nr"))} not recorded`),
     prop("ADR reporting", "100%", S("n", ev.filter(r => r.reported)), S("n", ev), "eq", 100, `reported on time: ${fmtN(S("n", ev.filter(r => r.on_time)))} of ${fmtN(S("n", ev))}`),
     cnt("CEM enrolment: Day 0 completed", S("d0", sf)),
     cnt("CEM enrolment: Day 3 FBC done", S("d3_fbc", sf)),
     prop("Consenting (enrolled for CEM)", "100%", cy, cy + cn, "eq", 100, `${fmtN(sum(cs.filter(r => r.consent === "No Day 0 form yet")))} without a Day 0 form yet`)];
-  const cls = { "Met": "g", "On track": "g", "Close": "w", "Not met": "b", "Behind": "b", "No data": "na" };
+  const cls = { "Met": "g", "On track": "g", "Close": "w", "Not met": "b", "Behind": "b", "No data": "na", "Too early": "na" };
   table("tbPilotTargets", [{ label: "Indicator" }, { label: "Target", num: 1 }, { label: "Achieved", num: 1 }, { label: "n / N", num: 1 }, { label: "95% CI", num: 1 },
     { label: "Status", fmt: v => v }, { label: "Notes" }], rows);
   document.querySelectorAll("#tbPilotTargets tbody tr").forEach((tr, i) => { const td = tr.children[5]; const v = rows[i].Status; td.replaceChildren(el("span", { class: "chip " + cls[v] }, v)); });
@@ -648,7 +666,7 @@ function renderDosing() {
     { k: "Primaquine given", v: fmtN(given) },
     { k: "Dose matches a table", v: fmtP(pct(ok, given)), d: `${fmtN(flag)} dose(s) matched neither table`, raw: pct(ok, given), t: [98, 95] },
     { k: "Dosed by the SLDP weight table", v: fmtP(pct(sum(bs.filter(r => ["SLDP weight table", "Both tables agree"].includes(r.basis))), given)), d: "including doses where both tables agree" },
-    { k: "Directly observed", v: fmtP(pct(dot, given)), d: `${fmtN(dot)} of ${fmtN(given)}`, raw: pct(dot, given), t: [90, 75] },
+    { k: "Directly observed", v: fmtP(pct(dot, given)), d: `${fmtN(dot)} of ${fmtN(given)} · ${fmtN(sum(rg, "dot_no"))} not observed · ${fmtN(sum(rg, "dot_nr"))} not recorded`, raw: pct(dot, given), t: [90, 75] },
     { k: "Counselled", v: fmtP(pct(cou, given)), d: `${fmtN(cou)} of ${fmtN(given)}`, raw: pct(cou, given), t: [95, 85] }]);
   const order = ["SLDP weight table", "Both tables agree", "ACT table", "Neither table", "Not recorded"], m = by(bs, "basis");
   const cols = { "SLDP weight table": css("--s1"), "Both tables agree": css("--s3"), "ACT table": css("--warning"), "Neither table": css("--critical"), "Not recorded": css("--neutral") };
@@ -665,6 +683,11 @@ function renderDosing() {
   const dl = uniq(db.map(r => r.dose)); const dcol = [css("--seq1"), css("--seq2"), css("--seq3"), css("--seq4"), css("--neutral")];
   draw("chDoseBand", barOpt(bands, dl.sort((a, b) => (parseFloat(a) || 99) - (parseFloat(b) || 99)).map((d, i) => ({ name: d, data: bands.map(b => sum(db.filter(r => r.band === b && r.dose === d))), itemStyle: { color: dcol[i % dcol.length] } })), { stack: true }));
   draw("chAct", rankOpt(by(F("act"), "act"), css("--s3")));
+  const dno = sum(rg, "dot_no"), dnr = sum(rg, "dot_nr"), dparts = [["Observed", dot, css("--good")], ["Not observed", dno, css("--warning")], ["Not recorded", dnr, css("--neutral")]].filter(d => d[1] > 0);
+  draw("chDot", dparts.length ? { textStyle: base().textStyle, tooltip: Object.assign({}, base().tooltip, { trigger: "item" }), legend: Object.assign({}, base().legend, { top: "bottom" }),
+    series: [{ type: "pie", radius: ["48%", "72%"], center: ["50%", "45%"], itemStyle: { borderColor: css("--surface"), borderWidth: 2 }, label: { color: css("--ink-2"), formatter: "{b}\n{c} ({d}%)" },
+      data: dparts.map(([k, v, c]) => ({ name: k, value: v, itemStyle: { color: c } })) }] } : null);
+  draw("chDotReason", rankOpt(by(F("dot_reason"), "reason"), css("--warning")));
   const sel = selectedFacilities();
   table("tbDosing", [{ label: "Facility" }, { label: "Given", num: 1 }, { label: "Matches a table", num: 1, chip: [98, 95], fmt: fmtP }, { label: "Matched neither", num: 1 },
     { label: "SLDP table", num: 1, fmt: fmtP }, { label: "ACT table", num: 1, fmt: fmtP }, { label: "Observed (DOT)", num: 1, chip: [90, 75], fmt: fmtP }, { label: "Counselled", num: 1, chip: [95, 85], fmt: fmtP }],
@@ -875,6 +898,13 @@ function renderQuality() {
   const fields = uniq(cp.map(r => r.form + "|" + r.field));
   table("tbComplete", [{ label: "Form" }, { label: "Field" }, { label: "Records", num: 1 }, { label: "Missing", num: 1 }, { label: "Complete", num: 1, chip: [98, 90], fmt: fmtP }],
     fields.map(k => { const [form, field] = k.split("|"), X = cp.filter(r => r.form === form && r.field === field); return { "Form": form, "Field": field, "Records": sum(X), "Missing": sum(X, "missing"), "Complete": pct(sum(X) - sum(X, "missing"), sum(X)) }; }));
+  const act = new Map(rows(D.fac_activity).map(r => [r.f, r])), selQ = selectedFacilities(), stOrder = { "Quiet": 0, "Never reported": 1, "Reporting": 2 };
+  table("tbFacActivity", [{ label: "Facility" }, { label: "District" }, { label: "Type" }, { label: "Status", chip: [90, 40], chipVal: r => ({ "Reporting": 100, "Quiet": 50, "Never reported": 0 })[r.Status], fmt: v => v },
+    { label: "Last data" }, { label: "Days since", num: 1 }, { label: "Last Form 1" }, { label: "Last Form 2" }, { label: "Sent in last 7 days", num: 1 }, { label: "Sent in total", num: 1 }, { label: "First data" }],
+    FAC().filter(f => selQ.has(f.code) && f.code !== "unknown").map(f => { const a = act.get(f.code);
+      return { "Facility": f.label, "District": f.district, "Type": f.cem_site ? "CEM" : "Non-CEM", "Status": facState(a), "Last data": a ? a.last : null, "Days since": a ? daysAgo(a.last) : null,
+        "Last Form 1": a ? a.last_f1 : null, "Last Form 2": f.cem_site && a ? a.last_f2 : null, "Sent in last 7 days": a ? a.n7 : 0, "Sent in total": a ? a.n : 0, "First data": a ? a.first : null }; })
+      .sort((x, y) => stOrder[x.Status] - stOrder[y.Status] || (y["Days since"] || 0) - (x["Days since"] || 0) || x.Facility.localeCompare(y.Facility)), { sortable: true });
   table("tbVersions", [{ label: "Form" }, { label: "Version" }, { label: "Records", num: 1 }], rows(D.versions).map(r => ({ "Form": r.form, "Version": r.version || "Not recorded", "Records": r.n })));
 }
 
@@ -955,7 +985,7 @@ async function init() {
   const nt = Object.values(m.test_excluded || {}).reduce((s, v) => s + (+v || 0), 0);
   if (!m.is_demo && m.includes_test) { $("trainNote").hidden = false; $("trainNote").textContent = "Training records included. These figures contain TEST practice records; switch them off before the pilot goes live."; }
   else if (!m.is_demo && nt > 0) { $("trainNote").hidden = false; $("trainNote").textContent = `${nt} training (TEST) record${nt > 1 ? "s are" : " is"} excluded from these figures.`; }
-  $("meta").replaceChildren(...[["Data as of", m.pulled_at || m.generated_at], ["Dashboard updated", m.generated_at + " GMT"], ["Pilot start", m.pilot_start],
+  $("meta").replaceChildren(...[["Data as of", m.pulled_at || m.generated_at], ["Dashboard updated", m.generated_at + " GMT"], ["Pilot start", m.pilot_start + (m.pilot_start_source === "first registration" ? " (first registration)" : "")],
     ["CEM participants", fmtN(m.counts.cohort)], ["Facilities", D.facilities.code.length - 1]].map(([k, v]) => { const s = el("span"); s.append(k + ": "); s.appendChild(el("b", {}, v)); return s; }));
   $("foot").textContent = "SLDP pilot, Greater Accra. Public figures are aggregates; the patient queue is encrypted. Data: KoboToolbox (Forms 1 to 3), refreshed automatically every hour. Developed by Kingsley Amegah.";
   const ds = $("fDistrict"); ds.appendChild(el("option", { value: "all" }, "All districts")); uniq(D.facilities.district).filter(d => d !== "Unknown").sort().forEach(d => ds.appendChild(el("option", { value: d }, d)));
