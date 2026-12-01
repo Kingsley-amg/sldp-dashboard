@@ -21,27 +21,46 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   send:
     runs-on: ubuntu-latest
     steps:
+      # Automatic runs (the Monday schedule, or the keep-alive workflow) send at most once a week
+      - name: Skip if this week's digest was already sent
+        id: once
+        if: github.event_name == 'schedule' || github.actor == 'github-actions[bot]'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          monday=$(date -u -d "-$(( $(date -u +%u) - 1 )) days" +%Y-%m-%d)
+          n=$(gh api "repos/${{ github.repository }}/actions/workflows/weekly-digest.yml/runs?status=success&created=%3E%3D${monday}&per_page=50" \
+               --jq "[.workflow_runs[] | select(.id != ${{ github.run_id }} and (.event == \"schedule\" or .triggering_actor.login == \"github-actions[bot]\"))] | length")
+          if [ "$n" -gt 0 ]; then echo "Already sent this week; skipping."; echo "skip=true" >> "$GITHUB_OUTPUT"; fi
       - uses: actions/checkout@v4
+        if: steps.once.outputs.skip != 'true'
       - uses: actions/setup-node@v4
+        if: steps.once.outputs.skip != 'true'
         with:
           node-version: 20
       - name: Install the mailer
+        if: steps.once.outputs.skip != 'true'
         run: npm install --no-save --no-audit --no-fund nodemailer@6
       - uses: actions/setup-python@v5
+        if: steps.once.outputs.skip != 'true'
         with:
           python-version: "3.12"
       - name: Install the PDF report tools
+        if: steps.once.outputs.skip != 'true'
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq libpango-1.0-0 libpangoft2-1.0-0 >/dev/null
           pip install -q weasyprint matplotlib
       - name: Get the latest published dashboard data
+        if: steps.once.outputs.skip != 'true'
         run: curl -fsSL "https://kingsley-amg.github.io/sldp-dashboard/data/dashboard.json?ts=$(date +%s)" -o dashboard.json
       - name: Send the weekly summaries
+        if: steps.once.outputs.skip != 'true'
         env:
           SMTP_USER: ${{ secrets.SMTP_USER }}
           SMTP_APP_PASSWORD: ${{ secrets.SMTP_APP_PASSWORD }}

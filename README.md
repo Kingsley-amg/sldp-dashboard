@@ -99,3 +99,10 @@ Test: Actions > Weekly digest > Run workflow, with your own address in "only_to"
 read-me) in two versions: de-identified (Patient ID only) and identified (with names and phones).
 Each zip is encrypted with the `DATA_PASSWORD` secret (at least 10 characters, separate from
 `QUEUE_PASSWORD`) and downloaded from the Patient queue tab. Plain CSV files are never published.
+
+## Hourly updates
+
+GitHub's scheduled (cron) runs are best effort and in practice fired only every 6 to 12 hours.
+`.github/workflows/keepalive.yml` therefore starts the dashboard update every hour (and the
+weekly digest on Monday at about 07:00), then restarts itself. To stop it: Actions >
+"Keep the dashboard updating" > Disable workflow. Automatic digest runs send at most once a week.

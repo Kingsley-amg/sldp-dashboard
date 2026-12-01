@@ -1,6 +1,7 @@
 # Pulls the SLDP Kobo forms, rebuilds the dashboard data and the encrypted
-# patient queue, and publishes docs/ to GitHub Pages. Runs every hour, on
-# every push to main, and on demand (Actions > Update SLDP dashboard > Run workflow).
+# patient queue, and publishes docs/ to GitHub Pages. Started every hour by the
+# "Keep the dashboard updating" workflow (keepalive.yml; GitHub's own cron below is unreliable),
+# on every push to main, and on demand (Actions > Update SLDP dashboard > Run workflow).
 name: Update SLDP dashboard
 
 on:
