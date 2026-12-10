@@ -145,34 +145,26 @@ if (nzchar(EXPORT_DIR)) tryCatch(local({
                 `03_visits.csv` = list(visits_out, "cem"), `04_adverse_events.csv` = list(events_out, "cem"),
                 `05_form3_reports.csv` = list(form3, "adr"), `06_data_issues.csv` = list(issues_out, NA))
 
-  # ---- 07 Codebook
-  derived <- c(patient_id = "Patient ID (links all files)", facility_name = "Facility name", district_name = "District", cem_site = "CEM site or non-CEM site",
-               age_group = "Age group (Under 5, 5-14, 15 and over)", sldp_given = "Single low-dose primaquine given (derived)", cem_in = "Enrolled in CEM (derived)",
-               visit_label = "Visit (label)", day0_date = "Day 0 (date primaquine given)", g6pd_status = "G6PD status", hb_d0 = "Day 0 haemoglobin (g/dL)",
-               hb_d3 = "Day 3 haemoglobin (g/dL)", hb_change = "Change in Hb, Day 3 minus Day 0 (g/dL)", hb_drop = "Hb fall of 2 g/dL or more",
-               haemolysis = "Any haemolysis warning sign", anaemia_grade_d0 = "Day 0 anaemia grade", n_events = "Number of adverse events (CEM)",
-               any_ae = "Any adverse event", any_serious = "Any serious adverse event", ae_time = "Days from Day 0 to first adverse event",
-               first_onset = "Onset of first adverse event", ltfu = "Lost to follow-up (2 missed contacts or closed as lost)",
-               day28_outcome = "Day 28 outcome", n_missed = "Scheduled contacts missed", person_days = "Days of follow-up",
-               serious = "Serious adverse event", report_lag = "Days from onset to report", on_time = "Reported on time (7 days serious, 28 other)",
-               sus_sldp = "SLDP suspected", sus_act = "ACT suspected", resolved = "Resolved", death = "Death", source = "Where the event was recorded",
-               severity = "Issue severity", check = "Data-quality check", form = "Form")
+  # ---- 07 Codebook: every variable with a plain-English label (no data values, so it is safe to publish)
+  source(file.path("R", "dictionary_labels.R"), local = TRUE)
+  form_name <- c(registration = "Form 1", cem = "Form 2", adr = "Form 3")
   cbk <- purrr::imap_dfr(files, function(x, fname) {
-    df <- x[[1]]; sv <- if (is.na(x[[2]])) SV$registration[0, ] else SV[[x[[2]]]]
+    df <- x[[1]]; key <- x[[2]]; sv <- if (is.na(key)) SV$registration[0, ] else SV[[key]]
     if (!ncol(df)) return(NULL)
-    tibble(file = fname, variable = names(df)) |>
-      left_join(sv |> select(variable = name, question = label, form_type = qtype, list_name), by = "variable") |>
-      mutate(label = coalesce(question, unname(derived[variable])),
-             form_type = ifelse(form_type %in% c("calculate", "note"), NA, form_type),
-             type = coalesce(form_type, vapply(variable, function(v) { z <- df[[v]]
-               if (is.numeric(z)) "number" else if (all(is.na(z) | grepl("^\\d{4}-\\d{2}-\\d{2}$", z))) "date" else "text" }, character(1))),
-             values = vapply(seq_along(variable), function(i) {
-               ln <- list_name[i]; if (!is.na(ln)) { ch <- cb[[x[[2]]]]$choices; ch <- ch[ch$list_name %in% ln, ]; return(paste(head(ch$label, 25), collapse = " | ")) }
-               z <- unique(na.omit(df[[variable[i]]])); if (!is.numeric(df[[variable[i]]]) && length(z) <= 8 && length(z) > 0) paste(sort(z), collapse = " | ") else ""
-             }, character(1)),
-             source = ifelse(is.na(form_type), "derived or system", paste("collected:", c(registration = "Form 1", cem = "Form 2", adr = "Form 3")[x[[2]]]))) |>
-      select(file, variable, label, type, values, source)
+    purrr::map_dfr(names(df), function(v) {
+      lv <- label_variable(v, sv, SV$registration); z <- df[[v]]
+      i <- match(v, sv$name); qt <- if (is.na(i)) NA_character_ else sv$qtype[i]; ln <- if (is.na(i)) NA_character_ else sv$list_name[i]
+      vals <- if (!is.na(ln)) { ch <- cb[[key]]$choices; paste(ch$label[ch$list_name %in% ln], collapse = " | ") } else ""
+      type <- if (qt %in% "select_one") "single choice" else if (qt %in% "select_multiple") "multiple choice (answers joined with '; ')"
+              else if (is.numeric(z)) "number" else if (all(is.na(z) | grepl("^\\d{4}-\\d{2}-\\d{2}$", z))) "date (YYYY-MM-DD)"
+              else if (all(is.na(z) | z %in% c("Yes", "No"))) "Yes / No" else "text"
+      how <- if (identical(lv[[2]], "form question")) paste("Question in", form_name[key]) else lv[[2]]
+      tibble(file = fname, variable = v, label = lv[[1]], type = type, allowed_values = vals, how_obtained = how,
+             in_deidentified = ifelse(grepl(ID_PATTERN, v, ignore.case = TRUE), "No (identified file only)", "Yes"))
+    })
   })
+  # A copy for the public variable dictionary (names and labels only, no data)
+  utils::write.csv(cbk, file.path(EXPORT_DIR, "data_dictionary.csv"), row.names = FALSE, na = "", fileEncoding = "UTF-8")
 
   readme <- function(kind) c(
     "SLDP PILOT, GREATER ACCRA: MERGED AND CLEANED DATA",
@@ -189,7 +181,8 @@ if (nzchar(EXPORT_DIR)) tryCatch(local({
     sprintf("  04_adverse_events.csv    %5d rows  one row per adverse event, CEM and Form 3 together", nrow(events_out)),
     sprintf("  05_form3_reports.csv     %5d rows  one row per Form 3 report", nrow(form3)),
     sprintf("  06_data_issues.csv       %5d rows  one row per record flagged by the automatic checks", nrow(issues_out)),
-    "  07_codebook.csv                     one row per variable: question wording, type, allowed values",
+    "  07_codebook.csv                     one row per variable: label, type, allowed answers, where it comes from",
+    "  08_variable_dictionary.xlsx         the same dictionary as a formatted Excel workbook (one sheet per file)",
     "",
     "CLEANING APPLIED",
     paste0("  - Training records (first name TEST) removed: Form 1 ", n_test[["form1"]], ", Form 2 ", n_test[["form2"]], ", Form 3 ", n_test[["form3"]], "."),
@@ -234,7 +227,7 @@ if (nzchar(EXPORT_DIR)) tryCatch(local({
       if (deid) df <- scrub(df[, !grepl(ID_PATTERN, names(df), ignore.case = TRUE), drop = FALSE], fname)
       utils::write.csv(df, file.path(dir, fname), row.names = FALSE, na = "", fileEncoding = "UTF-8")
     }
-    cb_out <- if (deid) scrub(cbk |> filter(!grepl(ID_PATTERN, variable, ignore.case = TRUE)), "07_codebook.csv") else cbk
+    cb_out <- if (deid) cbk |> filter(!grepl(ID_PATTERN, variable, ignore.case = TRUE)) |> select(-in_deidentified) else cbk
     utils::write.csv(cb_out, file.path(dir, "07_codebook.csv"), row.names = FALSE, na = "", fileEncoding = "UTF-8")
     writeLines(readme(if (deid) "de-identified" else "identified (contains names and phone numbers)"), file.path(dir, "README.txt"))
   }

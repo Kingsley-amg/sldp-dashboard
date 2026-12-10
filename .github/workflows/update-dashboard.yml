@@ -84,6 +84,12 @@ jobs:
           DATA_PASSWORD: ${{ secrets.DATA_PASSWORD }}
         run: |
           EX="${{ runner.temp }}/sldp_export"; D=$(date -u +%Y-%m-%d)
+          # Variable dictionary (names and labels only, no data): public on the dashboard and inside each zip
+          if [ -f "$EX/data_dictionary.csv" ]; then
+            pip install -q openpyxl
+            python3 tools/make_dictionary_xlsx.py "$EX/data_dictionary.csv" docs/data/SLDP_variable_dictionary.xlsx
+            for v in deidentified identified; do [ -d "$EX/$v" ] && cp docs/data/SLDP_variable_dictionary.xlsx "$EX/$v/08_variable_dictionary.xlsx"; done
+          fi
           for v in deidentified identified; do
             if [ -d "$EX/$v" ]; then (cd "$EX/$v" && zip -q -r "$EX/$v.zip" .); fi
             node tools/encrypt_file.mjs "$EX/$v.zip" "docs/data/data_$v.enc.json" "SLDP_cleaned_data_${v}_$D.zip"
