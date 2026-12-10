@@ -209,9 +209,11 @@ if (nzchar(EXPORT_DIR)) tryCatch(local({
   pat_names <- unique(na.omit(c(reg$first_name, reg$last_name, reg$caregiver_name, reg$alt_contact_name)))
   pat_names <- unique(unlist(strsplit(stringr::str_squish(pat_names), " "))); pat_names <- pat_names[nchar(pat_names) >= 3]
   NAME_RX <- if (length(pat_names)) paste0("\\b(", paste(stringr::str_replace_all(pat_names, "([.|()\\^{}+$*?\\[\\]\\\\])", "\\\\\\1"), collapse = "|"), ")\\b") else NULL
+  # Answers picked from a choice list cannot hold a typed name, so they are left as they are
+  SELECT_VARS <- unique(unlist(lapply(SV, function(t) t$name[t$qtype %in% c("select_one", "select_multiple")])))
   scrub <- function(df, fname) {
     for (c in names(df)) {
-      if (!is.character(df[[c]]) || c %in% c("patient_id", "event_id", "facility", "facility_name", "district_name")) next
+      if (!is.character(df[[c]]) || c %in% c("patient_id", "event_id", "facility", "facility_name", "district_name") || c %in% SELECT_VARS) next
       x <- df[[c]]; n0 <- sum(grepl(PHONE_RX, x, perl = TRUE))
       x <- gsub(PHONE_RX, "[phone removed]", x, perl = TRUE)
       n1 <- 0; if (!is.null(NAME_RX)) { n1 <- sum(grepl(NAME_RX, x, perl = TRUE)); x <- gsub(NAME_RX, "[name removed]", x, perl = TRUE) }
