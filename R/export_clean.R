@@ -164,6 +164,7 @@ if (nzchar(EXPORT_DIR)) tryCatch(local({
     })
   })
   # A copy for the public variable dictionary (names and labels only, no data)
+  dir.create(EXPORT_DIR, recursive = TRUE, showWarnings = FALSE)
   utils::write.csv(cbk, file.path(EXPORT_DIR, "data_dictionary.csv"), row.names = FALSE, na = "", fileEncoding = "UTF-8")
 
   readme <- function(kind) c(
