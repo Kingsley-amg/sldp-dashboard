@@ -5,7 +5,9 @@
 //   node tools/send_district.mjs <dashboard.json> <queue.json> <history.json>
 //
 // Each Director receives one e-mail with their district's PDF attached
-// (tools/report/build_district_report.py), copied to the addresses in "cc".
+// (tools/report/build_district_report.py). The addresses in "cc" are not copied on those;
+// they receive one combined e-mail with every district's PDF, and they are set as Reply-To
+// on the Directors' e-mails so a Director's reply reaches them all.
 // The PDF lists Patient IDs and due dates for follow-up but no names or phone numbers.
 // The first report ever sent is marked as the baseline. Each week's red/amber/green ratings
 // are added to <history.json> so the next report can count "weeks flagged".
@@ -43,7 +45,7 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "sldp-district-"));
 const tx = dry ? null : nodemailer.createTransport({ service: "gmail", auth: { user, pass } });
 const slug = s => s.replace(/[^A-Za-z0-9]+/g, "_").replace(/^_|_$/g, "");
 
-let sent = 0;
+let sent = 0; const done = [];
 for (const [district, r] of Object.entries(districts)) {
   if (!known.has(district)) { console.warn(`Unknown district "${district}" in DISTRICT_RECIPIENTS; skipped.`); continue; }
   const to = only ? [only] : (r.to || []);
@@ -63,10 +65,25 @@ for (const [district, r] of Object.entries(districts)) {
     "This report is generated automatically every Monday from the pilot's KoboToolbox data. Please reply to this e-mail with any questions.", "",
     "Kind regards,", "Kingsley Amegah", "Data Scientist, Monitoring & Evaluation",
   ].join("\n");
-  if (dry) { console.log(`[dry run] ${subject} -> to ${to.length}, cc ${only ? 0 : cc.length}, attachment ${fname} (${fs.statSync(pdf).size} bytes)`); continue; }
-  await tx.sendMail({ from: `"Kingsley Amegah (NMEP SLDP Pilot)" <${user}>`, to: to.join(", "), cc: only ? undefined : cc.join(", ") || undefined,
-                      replyTo: user, subject, text, attachments: [{ filename: fname, path: pdf, contentType: "application/pdf" }] });
-  console.log(`sent: ${subject} -> ${to.length} recipient(s)${only ? "" : `, cc ${cc.length}`}`); sent++;
+  if (dry) { console.log(`[dry run] ${subject} -> to ${to.length}, attachment ${fname} (${fs.statSync(pdf).size} bytes)`); done.push({ district, name: r.name || "", to, fname, pdf }); continue; }
+  await tx.sendMail({ from: `"Kingsley Amegah (NMEP SLDP Pilot)" <${user}>`, to: to.join(", "),
+                      replyTo: [...new Set([user, ...(only ? [] : cc)])].join(", "), subject, text, attachments: [{ filename: fname, path: pdf, contentType: "application/pdf" }] });
+  console.log(`sent: ${subject} -> ${to.length} recipient(s)`); sent++;
+  done.push({ district, name: r.name || "", to, fname, pdf });
   if (only) break;   // test mode: one district report is enough
+}
+// One combined e-mail to the programme leads with every district's PDF
+if (done.length && cc.length && !only) {
+  const subject = `SLDP Pilot: District Monitoring Reports, all ${done.length} districts, ${baseline ? "baseline reports" : "week of " + wk}`;
+  const text = [`The ${baseline ? "baseline" : "weekly"} District Monitoring Reports went to the District Health Directors this morning. Each Director received only their own district's report; all ${done.length} are attached here.`, "",
+    ...done.map(d => `- ${d.district}: sent to ${d.name || "the Director"} (${d.to.join(", ")})`), "",
+    "Directors' replies come to both of you (Reply-To). When one arrives, add a line to config/director_replies.csv so it shows in the Weekly Progress Report.", "",
+    "Kingsley Amegah", "Data Scientist, Monitoring & Evaluation"].join("\n");
+  if (dry) console.log(`[dry run] ${subject} -> ${cc.length} recipient(s), ${done.length} attachments`);
+  else {
+    await tx.sendMail({ from: `"Kingsley Amegah (NMEP SLDP Pilot)" <${user}>`, to: cc.join(", "), subject, text,
+                        attachments: done.map(d => ({ filename: d.fname, path: d.pdf, contentType: "application/pdf" })) });
+    console.log(`sent: ${subject} -> ${cc.length} recipient(s), ${done.length} attachments`);
+  }
 }
 console.log(dry ? "dry run finished" : `${sent} district report(s) sent${keepHistory ? "; ratings saved to " + histFile : ""}`);
