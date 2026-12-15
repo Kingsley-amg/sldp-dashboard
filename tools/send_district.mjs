@@ -59,7 +59,7 @@ for (const [district, r] of Object.entries(districts)) {
   const text = [
     `Dear ${r.name || "District Health Director"},`, "",
     `Please find attached the ${baseline ? "first (baseline)" : "weekly"} SLDP pilot monitoring report for ${district}, sent on behalf of Dr. Paul Boateng, Deputy Programme Manager, National Malaria Elimination Programme.`, "",
-    "Page 1 lists the actions we ask the facilities in your district to take this week, with deadlines. Section 5 lists the patients whose safety follow-up is due or overdue, by Patient ID (no names or phone numbers).", "",
+    "Page 1 lists the actions we ask the facilities in your district to take this week, with deadlines. Section 2 shows enrolment against the targets, and Section 6 lists the patients whose safety follow-up is due or overdue, by Patient ID (no names or phone numbers).", "",
     "This report is generated automatically every Monday from the pilot's KoboToolbox data. Please reply to this e-mail with any questions.", "",
     "Kind regards,", "Kingsley Amegah", "Data Scientist, National Malaria Elimination Programme",
   ].join("\n");
