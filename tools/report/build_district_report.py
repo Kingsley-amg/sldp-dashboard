@@ -76,11 +76,24 @@ def weeks_flagged(history, code, rag):
     return n
 
 
+# Ghana public holidays with fixed dates, plus Easter 2027 (Eid dates move each year; add them here when announced)
+HOLIDAYS = {(1, 1), (1, 7), (3, 6), (5, 1), (7, 1), (8, 4), (9, 21), (12, 25), (12, 26)}
+HOLIDAY_DATES = {dt.date(2026, 12, 4), dt.date(2027, 3, 26), dt.date(2027, 3, 29), dt.date(2027, 12, 3)}
+is_work = lambda d: d.weekday() < 5 and (d.month, d.day) not in HOLIDAYS and d not in HOLIDAY_DATES
+
+
 def working_day(d, n):
     while n > 0:
         d += dt.timedelta(days=1)
-        if d.weekday() < 5: n -= 1
+        if is_work(d): n -= 1
     return d
+
+
+def week_deadline(today):
+    """The last working day of this week (normally Friday), at least two working days away."""
+    d = today + dt.timedelta(days=(4 - today.weekday()) % 7 or 7)
+    while not is_work(d): d -= dt.timedelta(days=1)
+    return max(d, working_day(today, 2))
 
 
 def action_for(v, d_safety, d_week):
@@ -206,7 +219,7 @@ Report generated {gen} · data as of {esc(D['meta'].get('pulled_at') or D['meta'
        + '<p class="small"><b>Table 2.</b> Since the start of the pilot. "No Day 0 form" and "Contacts due" apply to CEM sites only (due now or overdue).</p>' if pr else '<p class="note">No facility in the district has sent data yet.</p>')
 
     # Deadlines: safety actions in 3 working days, the rest by Friday; the Director confirms by Wednesday
-    d_safety = working_day(today, 3); d_week = today + dt.timedelta(days=(4 - today.weekday()) % 7 or 7); d_reply = working_day(today, 2)
+    d_safety = working_day(today, 3); d_week = week_deadline(today); d_reply = working_day(today, 2)
 
     # Top actions for page 1
     top = []
