@@ -7,7 +7,7 @@ name: Weekly digest
 
 on:
   schedule:
-    - cron: "41 6 * * 1"          # Monday 06:41 UTC; GitHub often starts a little late, so it lands near 07:00
+    - cron: "0 7 * * 1"           # backup only: the keep-alive workflow starts it at 06:56 GMT so e-mails arrive about 07:00
   workflow_dispatch:
     inputs:
       only_to:
@@ -22,6 +22,10 @@ on:
 permissions:
   contents: read
   actions: read
+
+concurrency:
+  group: weekly-digest
+  cancel-in-progress: false
 
 jobs:
   send:

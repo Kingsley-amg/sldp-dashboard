@@ -1,5 +1,5 @@
 # Sends the District Monitoring Report to each District Health Director every Monday at about
-# 07:00 Accra time (GMT). Separate from the weekly digest: its own recipients, its own e-mails.
+# 07:00 Ghana time (GMT), started by the keep-alive workflow at 06:56. Separate from the weekly digest: its own recipients, its own e-mails.
 # Each Director gets only their own district's PDF, copied to Kingsley Amegah and Dr. Boateng.
 #
 # Secrets: SMTP_USER, SMTP_APP_PASSWORD (the same Gmail account as the digest), QUEUE_PASSWORD
@@ -12,7 +12,7 @@ name: District reports
 
 on:
   schedule:
-    - cron: "47 6 * * 1"          # Monday 06:47 UTC; the keep-alive workflow also starts it on Monday morning
+    - cron: "0 7 * * 1"           # backup only: the keep-alive workflow starts it at 06:56 GMT so e-mails arrive about 07:00
   workflow_dispatch:
     inputs:
       only_to:

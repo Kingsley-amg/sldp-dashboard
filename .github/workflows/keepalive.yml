@@ -2,7 +2,7 @@
 #
 # GitHub runs "schedule" workflows only when it has spare capacity: in practice the hourly
 # cron of "Update SLDP dashboard" fired every 6 to 12 hours. This workflow starts the update
-# itself once an hour for about five hours, starts the weekly digest and the district reports on Monday morning, and
+# itself once an hour for about five hours, starts the weekly digest and the district reports at about 07:00 on Monday, and
 # then starts a fresh copy of itself, so the chain keeps going. (workflow_dispatch is one of
 # the events a workflow's own token is allowed to trigger.) The cron below only restarts the
 # chain if it ever breaks; the concurrency group keeps a single copy running.
@@ -31,17 +31,29 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       REPO: ${{ github.repository }}
     steps:
-      - name: Start the dashboard update every hour, and the digest on Monday morning
+      - name: Start the dashboard update every hour, and the Monday e-mails at 07:00
         run: |
+          monday_start() {
+            gh workflow run weekly-digest.yml -R "$REPO" --ref main && echo "$(date -u +%H:%M:%S) digest started"
+            gh workflow run district-report.yml -R "$REPO" --ref main && echo "$(date -u +%H:%M:%S) district reports started"
+          }
           for i in 1 2 3 4 5; do
             gh workflow run update-dashboard.yml -R "$REPO" --ref main && echo "$(date -u +%H:%M) update started"
-            # Monday between 06:30 and 07:30 GMT: start the weekly digest and the district reports (each skips itself if already sent this week)
-            hm=$((10#$(date -u +%H%M)))
-            if [ "$(date -u +%u)" = "1" ] && [ "$hm" -ge 630 ] && [ "$hm" -lt 730 ]; then
-              gh workflow run weekly-digest.yml -R "$REPO" --ref main && echo "digest started"
-              gh workflow run district-report.yml -R "$REPO" --ref main && echo "district reports started"
+            # Monday: if this tick falls between 06:00 and 06:56 GMT, wait until 06:56 and start the weekly
+            # digest and the district reports, so the e-mails arrive at about 07:00 (each takes 3 to 4 minutes).
+            # A tick between 06:56 and 07:30 (only if the chain was interrupted) starts them at once.
+            # Both skip themselves if already sent this week, so nobody gets two copies.
+            waited=0; hm=$((10#$(date -u +%H%M)))
+            if [ "$(date -u +%u)" = "1" ]; then
+              if [ "$hm" -ge 600 ] && [ "$hm" -lt 656 ]; then
+                waited=$(( $(date -u -d "today 06:56" +%s) - $(date -u +%s) )); [ "$waited" -gt 0 ] || waited=0
+                echo "Waiting ${waited}s until 06:56 GMT"; sleep "$waited"; monday_start
+              elif [ "$hm" -ge 656 ] && [ "$hm" -lt 730 ]; then
+                monday_start
+              fi
             fi
-            if [ "$i" -lt 5 ]; then sleep 3540; fi
+            # the wait above is taken off the next hourly sleep, so the hourly updates keep their rhythm
+            if [ "$i" -lt 5 ]; then sleep $(( 3540 - waited > 60 ? 3540 - waited : 60 )); fi
           done
       - name: Start the next copy of this workflow
         if: always()
