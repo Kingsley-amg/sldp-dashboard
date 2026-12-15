@@ -31,7 +31,10 @@ if (!dry && (!user || !pass)) { console.error("SMTP_USER and SMTP_APP_PASSWORD s
 
 const labels = Object.fromEntries(D.facilities.code.map((c, i) => [c, D.facilities.label[i]]));
 const jobs = [];
-if ((R.pilot || []).length || only) jobs.push({ to: R.pilot || [], codes: [] });
+// The programme leads' weekly e-mail now goes out with the district reports (tools/send_district.mjs);
+// this script sends the pilot e-mail only when SKIP_PILOT is not "true" (kept for a manual run).
+const skipPilot = (process.env.SKIP_PILOT || "").toLowerCase() === "true";
+if (!skipPilot && ((R.pilot || []).length || only)) jobs.push({ to: R.pilot || [], codes: [] });
 for (const [code, to] of Object.entries(R.facilities || {})) {
   if (!labels[code]) { console.warn(`Unknown facility code ${code} in DIGEST_RECIPIENTS; skipped.`); continue; }
   if ((to || []).length) jobs.push({ to, codes: [code] });

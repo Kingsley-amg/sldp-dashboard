@@ -6,8 +6,8 @@
 //
 // Each Director receives one e-mail with their district's PDF attached
 // (tools/report/build_district_report.py). The addresses in "cc" are not copied on those;
-// they receive one combined e-mail with every district's PDF, and they are set as Reply-To
-// on the Directors' e-mails so a Director's reply reaches them all.
+// they receive one combined e-mail with the Weekly Progress Report and every district's PDF
+// (this replaces their separate weekly digest), and they are Reply-To on the Directors' e-mails.
 // The PDF lists Patient IDs and due dates for follow-up but no names or phone numbers.
 // The first report ever sent is marked as the baseline. Each week's red/amber/green ratings
 // are added to <history.json> so the next report can count "weeks flagged".
@@ -24,6 +24,7 @@ import os from "node:os";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import nodemailer from "nodemailer";
+import { buildSummary, DASHBOARD_URL } from "./weekly_summary.mjs";
 
 const [dashFile, queueFile, histFile] = process.argv.slice(2);
 const D = JSON.parse(fs.readFileSync(dashFile, "utf8"));
@@ -72,18 +73,28 @@ for (const [district, r] of Object.entries(districts)) {
   done.push({ district, name: r.name || "", to, fname, pdf });
   if (only) break;   // test mode: one district report is enough
 }
-// One combined e-mail to the programme leads with every district's PDF
+// One combined e-mail to the programme leads: the Weekly Progress Report first, then every
+// district's PDF, with the weekly summary as the body. This replaces their separate weekly digest.
 if (done.length && cc.length && !only) {
-  const subject = `SLDP Pilot: District Monitoring Reports, all ${done.length} districts, ${baseline ? "baseline reports" : "week of " + wk}`;
-  const text = [`The ${baseline ? "baseline" : "weekly"} District Monitoring Reports went to the District Health Directors this morning. Each Director received only their own district's report; all ${done.length} are attached here.`, "",
+  const prog = path.join(tmp, "progress.pdf");
+  const pargs = [path.join("tools", "report", "build_progress_report.py"), dashFile, prog,
+                 `--ratings=${histFile}`, "--replies=config/director_replies.csv", "--history=history/pilot_progress.json"];
+  if (keepHistory) pargs.push("--history-out=history/pilot_progress.json");
+  execFileSync("python3", pargs, { stdio: "inherit" });
+  const sm = buildSummary(D, []);
+  const subject = `SLDP Pilot: Weekly Progress Report and District Monitoring Reports, ${baseline ? "baseline" : "week of " + wk}`;
+  const lines = [`Attached: the Weekly Progress Report (start here) and the ${done.length} District Monitoring Reports sent to the District Health Directors this morning.`, "",
     ...done.map(d => `- ${d.district}: sent to ${d.name || "the Director"} (${d.to.join(", ")})`), "",
-    "Directors' replies come to both of you (Reply-To). When one arrives, add a line to config/director_replies.csv so it shows in the Weekly Progress Report.", "",
-    "Kingsley Amegah", "Data Scientist, Monitoring & Evaluation"].join("\n");
-  if (dry) console.log(`[dry run] ${subject} -> ${cc.length} recipient(s), ${done.length} attachments`);
+    "Directors' replies come to both of you (Reply-To). When one arrives, add a line to config/director_replies.csv so it shows in the Weekly Progress Report.",
+    `Dashboard: ${DASHBOARD_URL}`, "", "Kingsley Amegah", "Data Scientist, Monitoring & Evaluation"];
+  const esc = t => t.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+  const html = `<div style="font-family:Arial,sans-serif;font-size:14px;color:#1D2733;margin-bottom:16px">${lines.map(l => l ? `<div>${esc(l)}</div>` : "<br/>").join("")}</div><hr/>` + sm.html;
+  const attachments = [{ filename: `NMEP_SLDP_Weekly_Progress_Report_${D.meta.today}.pdf`, path: prog, contentType: "application/pdf" },
+                       ...done.map(d => ({ filename: d.fname, path: d.pdf, contentType: "application/pdf" }))];
+  if (dry) console.log(`[dry run] ${subject} -> ${cc.length} recipient(s), ${attachments.length} attachments: ${attachments.map(x => x.filename).join(", ")}`);
   else {
-    await tx.sendMail({ from: `"Kingsley Amegah (NMEP SLDP Pilot)" <${user}>`, to: cc.join(", "), subject, text,
-                        attachments: done.map(d => ({ filename: d.fname, path: d.pdf, contentType: "application/pdf" })) });
-    console.log(`sent: ${subject} -> ${cc.length} recipient(s), ${done.length} attachments`);
+    await tx.sendMail({ from: `"Kingsley Amegah (NMEP SLDP Pilot)" <${user}>`, to: cc.join(", "), subject, text: lines.join("\n"), html, attachments });
+    console.log(`sent: ${subject} -> ${cc.length} recipient(s), ${attachments.length} attachments`);
   }
 }
 console.log(dry ? "dry run finished" : `${sent} district report(s) sent${keepHistory ? "; ratings saved to " + histFile : ""}`);

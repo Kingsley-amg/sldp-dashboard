@@ -1,7 +1,8 @@
 # Sends the District Monitoring Report to each District Health Director every Monday at about
 # 07:00 Ghana time (GMT), started by the keep-alive workflow at 06:56. Separate from the weekly digest: its own recipients, its own e-mails.
 # Each Director gets only their own district's PDF. Kingsley Amegah and Dr. Boateng ("cc" in the
-# secret) get one combined e-mail with all the district PDFs, and are Reply-To on the Directors' e-mails.
+# secret) get one e-mail with the Weekly Progress Report and all the district PDFs (6 documents),
+# and are Reply-To on the Directors' e-mails.
 #
 # Secrets: SMTP_USER, SMTP_APP_PASSWORD (the same Gmail account as the digest), QUEUE_PASSWORD
 # (to read Patient IDs from the encrypted queue inside this job only) and DISTRICT_RECIPIENTS:
@@ -86,12 +87,12 @@ jobs:
           mkdir -p history
           node tools/send_district.mjs dashboard.json "${{ runner.temp }}/queue.json" history/district_ratings.json
           rm -f "${{ runner.temp }}/queue.json" queue.enc.json
-      - name: Save this week's facility ratings
+      - name: Save this week's facility ratings and pilot figures
         if: steps.once.outputs.skip != 'true'
         run: |
           [ -f history/district_ratings.json ] || exit 0
           git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add history/district_ratings.json
+          git add history/district_ratings.json $( [ -f history/pilot_progress.json ] && echo history/pilot_progress.json )
           git diff --cached --quiet && exit 0
-          git commit -m "Weekly district ratings [skip ci]"
+          git commit -m "Weekly district ratings and pilot figures [skip ci]"
           for i in 1 2 3; do git pull --rebase -q && git push && break; sleep 5; done

@@ -1,6 +1,8 @@
 # Sends the weekly summary e-mails every Monday at about 07:00 Accra time (GMT).
 # Uses the published dashboard data (aggregates only) and three repository secrets:
 # SMTP_USER, SMTP_APP_PASSWORD and DIGEST_RECIPIENTS (see tools/send_digest.mjs and README).
+# Since 21 Dec 2026 it sends the facility e-mails only (none until facility addresses are added);
+# the programme leads' Weekly Progress Report goes out with the district reports (district-report.yml).
 # Run it by hand from Actions > Weekly digest > Run workflow; put your own address in
 # "only_to" for a test that sends one e-mail to you alone.
 name: Weekly digest
@@ -20,7 +22,7 @@ on:
         default: false
 
 permissions:
-  contents: write   # to save a few pilot-level figures each week (history/pilot_progress.json, aggregates only)
+  contents: read
   actions: read
 
 concurrency:
@@ -71,13 +73,5 @@ jobs:
           DIGEST_RECIPIENTS: ${{ secrets.DIGEST_RECIPIENTS }}
           ONLY_TO: ${{ github.event.inputs.only_to }}
           DRY_RUN: ${{ github.event.inputs.dry_run }}
+          SKIP_PILOT: "true"   # the pilot report now goes with the district reports (district-report.yml)
         run: node tools/send_digest.mjs dashboard.json
-      - name: Save this week's pilot figures (for next week's changes)
-        if: steps.once.outputs.skip != 'true'
-        run: |
-          [ -f history/pilot_progress.json ] || exit 0
-          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add history/pilot_progress.json
-          git diff --cached --quiet && exit 0
-          git commit -m "Weekly pilot figures [skip ci]"
-          for i in 1 2 3; do git pull --rebase -q && git push && break; sleep 5; done
