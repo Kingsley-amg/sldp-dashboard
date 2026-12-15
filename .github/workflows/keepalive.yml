@@ -2,7 +2,7 @@
 #
 # GitHub runs "schedule" workflows only when it has spare capacity: in practice the hourly
 # cron of "Update SLDP dashboard" fired every 6 to 12 hours. This workflow starts the update
-# itself once an hour for about five hours, starts the weekly digest on Monday morning, and
+# itself once an hour for about five hours, starts the weekly digest and the district reports on Monday morning, and
 # then starts a fresh copy of itself, so the chain keeps going. (workflow_dispatch is one of
 # the events a workflow's own token is allowed to trigger.) The cron below only restarts the
 # chain if it ever breaks; the concurrency group keeps a single copy running.
@@ -35,10 +35,11 @@ jobs:
         run: |
           for i in 1 2 3 4 5; do
             gh workflow run update-dashboard.yml -R "$REPO" --ref main && echo "$(date -u +%H:%M) update started"
-            # Monday between 06:30 and 07:30 GMT: start the weekly digest (it skips itself if already sent this week)
+            # Monday between 06:30 and 07:30 GMT: start the weekly digest and the district reports (each skips itself if already sent this week)
             hm=$((10#$(date -u +%H%M)))
             if [ "$(date -u +%u)" = "1" ] && [ "$hm" -ge 630 ] && [ "$hm" -lt 730 ]; then
               gh workflow run weekly-digest.yml -R "$REPO" --ref main && echo "digest started"
+              gh workflow run district-report.yml -R "$REPO" --ref main && echo "district reports started"
             fi
             if [ "$i" -lt 5 ]; then sleep 3540; fi
           done

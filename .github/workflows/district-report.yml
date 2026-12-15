@@ -1,0 +1,96 @@
+# Sends the District Monitoring Report to each District Health Director every Monday at about
+# 07:00 Accra time (GMT). Separate from the weekly digest: its own recipients, its own e-mails.
+# Each Director gets only their own district's PDF, copied to Kingsley Amegah and Dr. Boateng.
+#
+# Secrets: SMTP_USER, SMTP_APP_PASSWORD (the same Gmail account as the digest), QUEUE_PASSWORD
+# (to read Patient IDs from the encrypted queue inside this job only) and DISTRICT_RECIPIENTS:
+#   {"districts": {"Ga East": {"name": "Dr. ...", "to": ["..."]}, ...}, "cc": ["...", "..."]}
+# Nothing is sent until DISTRICT_RECIPIENTS exists. The first report sent is the baseline.
+# Run it by hand from Actions > District reports > Run workflow; "only_to" sends one test
+# report to that address alone and does not count as a week.
+name: District reports
+
+on:
+  schedule:
+    - cron: "47 6 * * 1"          # Monday 06:47 UTC; the keep-alive workflow also starts it on Monday morning
+  workflow_dispatch:
+    inputs:
+      only_to:
+        description: "Test: send one district report to this address only (leave blank to send to the Directors)"
+        required: false
+        default: ""
+      dry_run:
+        description: "Dry run: build the reports and list recipients, send nothing"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write   # to save the weekly ratings in history/district_ratings.json (facility ratings only)
+  actions: read
+
+concurrency:
+  group: district-report
+  cancel-in-progress: false
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    steps:
+      # Automatic runs (the Monday schedule, or the keep-alive workflow) send at most once a week
+      - name: Skip if this week's district reports were already sent
+        id: once
+        if: github.event_name == 'schedule' || github.actor == 'github-actions[bot]'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          monday=$(date -u -d "-$(( $(date -u +%u) - 1 )) days" +%Y-%m-%d)
+          n=$(gh api "repos/${{ github.repository }}/actions/workflows/district-report.yml/runs?status=success&created=%3E%3D${monday}&per_page=50" \
+               --jq "[.workflow_runs[] | select(.id != ${{ github.run_id }} and (.event == \"schedule\" or .triggering_actor.login == \"github-actions[bot]\"))] | length")
+          if [ "$n" -gt 0 ]; then echo "Already sent this week; skipping."; echo "skip=true" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/checkout@v4
+        if: steps.once.outputs.skip != 'true'
+      - uses: actions/setup-node@v4
+        if: steps.once.outputs.skip != 'true'
+        with:
+          node-version: 20
+      - name: Install the mailer
+        if: steps.once.outputs.skip != 'true'
+        run: npm install --no-save --no-audit --no-fund nodemailer@6
+      - uses: actions/setup-python@v5
+        if: steps.once.outputs.skip != 'true'
+        with:
+          python-version: "3.12"
+      - name: Install the PDF report tools
+        if: steps.once.outputs.skip != 'true'
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq libpango-1.0-0 libpangoft2-1.0-0 >/dev/null
+          pip install -q weasyprint matplotlib
+      - name: Get the latest dashboard data and the patient queue (decrypted in this job only)
+        if: steps.once.outputs.skip != 'true'
+        env:
+          QUEUE_PASSWORD: ${{ secrets.QUEUE_PASSWORD }}
+        run: |
+          curl -fsSL "https://kingsley-amg.github.io/sldp-dashboard/data/dashboard.json?ts=$(date +%s)" -o dashboard.json
+          curl -fsSL "https://kingsley-amg.github.io/sldp-dashboard/data/queue.enc.json?ts=$(date +%s)" -o queue.enc.json
+          node tools/decrypt_queue.mjs queue.enc.json "${{ runner.temp }}/queue.json"
+      - name: Send the District Monitoring Reports
+        if: steps.once.outputs.skip != 'true'
+        env:
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_APP_PASSWORD: ${{ secrets.SMTP_APP_PASSWORD }}
+          DISTRICT_RECIPIENTS: ${{ secrets.DISTRICT_RECIPIENTS }}
+          ONLY_TO: ${{ github.event.inputs.only_to }}
+          DRY_RUN: ${{ github.event.inputs.dry_run }}
+        run: |
+          mkdir -p history
+          node tools/send_district.mjs dashboard.json "${{ runner.temp }}/queue.json" history/district_ratings.json
+          rm -f "${{ runner.temp }}/queue.json" queue.enc.json
+      - name: Save this week's facility ratings
+        if: steps.once.outputs.skip != 'true'
+        run: |
+          [ -f history/district_ratings.json ] || exit 0
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add history/district_ratings.json
+          git diff --cached --quiet && exit 0
+          git commit -m "Weekly district ratings [skip ci]"
+          git pull --rebase -q && git push

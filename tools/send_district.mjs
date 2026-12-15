@@ -1,19 +1,20 @@
 // SLDP pilot: send the weekly District Monitoring Report to each District Health Director
-// (run by .github/workflows/weekly-digest.yml every Monday morning, after the pilot digests).
+// (run by .github/workflows/district-report.yml every Monday morning). Separate from the
+// weekly digest: its own workflow, its own recipient secret, its own e-mails.
 //
 //   node tools/send_district.mjs <dashboard.json> <queue.json> <history.json>
 //
 // Each Director receives one e-mail with their district's PDF attached
-// (tools/report/build_district_report.py), copied to the addresses in "district_cc".
+// (tools/report/build_district_report.py), copied to the addresses in "cc".
 // The PDF lists Patient IDs and due dates for follow-up but no names or phone numbers.
 // The first report ever sent is marked as the baseline. Each week's red/amber/green ratings
 // are added to <history.json> so the next report can count "weeks flagged".
 //
 // Environment (GitHub secrets):
 //   SMTP_USER, SMTP_APP_PASSWORD   the Gmail account the e-mails are sent from
-//   DIGEST_RECIPIENTS  JSON; this script reads two keys:
-//     "districts":   {"Ga East": {"name": "Dr. Maame Yaa Essel", "to": ["..."]}, ...}
-//     "district_cc": ["kingsley@...", "boateng@..."]
+//   DISTRICT_RECIPIENTS  JSON:
+//     {"districts": {"Ga East": {"name": "Dr. Maame Yaa Essel", "to": ["..."]}, ...},
+//      "cc": ["kingsley@...", "boateng@..."]}
 //   ONLY_TO   optional: send one district report to this address only (test), history unchanged
 //   DRY_RUN   "true": build the reports and print who would get them, send nothing
 import fs from "node:fs";
@@ -24,10 +25,10 @@ import nodemailer from "nodemailer";
 
 const [dashFile, queueFile, histFile] = process.argv.slice(2);
 const D = JSON.parse(fs.readFileSync(dashFile, "utf8"));
-const R = JSON.parse(process.env.DIGEST_RECIPIENTS || "{}");
+const R = JSON.parse(process.env.DISTRICT_RECIPIENTS || "{}");
 const only = (process.env.ONLY_TO || "").trim(), dry = (process.env.DRY_RUN || "").toLowerCase() === "true";
 const user = process.env.SMTP_USER, pass = process.env.SMTP_APP_PASSWORD;
-const districts = R.districts || {}, cc = R.district_cc || [];
+const districts = R.districts || {}, cc = R.cc || [];
 if (!Object.keys(districts).length) { console.log("No district recipients configured; no district reports sent."); process.exit(0); }
 if (!dry && (!user || !pass)) { console.error("SMTP_USER and SMTP_APP_PASSWORD secrets are required."); process.exit(1); }
 
@@ -44,7 +45,7 @@ const slug = s => s.replace(/[^A-Za-z0-9]+/g, "_").replace(/^_|_$/g, "");
 
 let sent = 0;
 for (const [district, r] of Object.entries(districts)) {
-  if (!known.has(district)) { console.warn(`Unknown district "${district}" in DIGEST_RECIPIENTS; skipped.`); continue; }
+  if (!known.has(district)) { console.warn(`Unknown district "${district}" in DISTRICT_RECIPIENTS; skipped.`); continue; }
   const to = only ? [only] : (r.to || []);
   if (!to.length) continue;
   const pdf = path.join(tmp, `${slug(district)}.pdf`);
