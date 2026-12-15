@@ -352,7 +352,8 @@ Report generated {gen} · data as of {esc(D['meta'].get('pulled_at') or D['meta'
 
     # Patient queue
     order = ["Overdue", "Overdue (call back)", "Due now", "Due now (call back)", "Open adverse event", "No Day 0 CEM form", "Meets LTFU definition", "Upcoming (7 days)"]
-    Qs = sorted(Qd, key=lambda r: (r.get("facility") or "", order.index(r["category"]) if r.get("category") in order else 99, -(r.get("days_overdue") or 0)))
+    vord = {"Day 0": 0, "Day 3": 1, "Day 7": 2, "Day 14": 3, "Day 28": 4}
+    Qs = sorted(Qd, key=lambda r: (r.get("facility") or "", r.get("patient_id") or "", vord.get(r.get("visit"), 9)))   # by facility, then Patient ID, then visit
     q_rows = [[esc(r.get("facility") or ""), f'<b>{esc(r.get("patient_id") or "")}</b>', esc(r.get("category") or ""), esc(r.get("visit") or ""),
                esc(dshort(r["due"]) if r.get("due") else "–"), "–" if r.get("days_overdue") in (None, "") else fn(r["days_overdue"]),
                "–" if r.get("attempts") in (None, "") else fn(r["attempts"]), esc((r.get("flags") or "").rstrip("; "))] for r in Qs]
