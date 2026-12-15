@@ -1,7 +1,8 @@
 """
 NMEP SLDP pilot: weekly District Monitoring Report (PDF) for one District Health Director.
 
-    python3 tools/report/build_district_report.py <dashboard.json> <queue.json> "<District>" <out.pdf> [--baseline] [--sample]
+    python3 tools/report/build_district_report.py <dashboard.json> <queue.json> "<District>" <out.pdf>
+        [--baseline] [--sample] [--director="Dr. Name"] [--history=in.json] [--history-out=out.json]
 
 Covers every pilot facility in the district, CEM and non-CEM: whether it is reporting, how it
 is performing, a red/amber/green rating with the reasons, the patient follow-up list for action
@@ -19,8 +20,9 @@ DASH = B.DASHBOARD_URL
 HISTORY = {"weeks": {}}   # earlier weekly ratings: {"weeks": {"2026-12-14": {"GA0403": "Red", ...}}}
 RATINGS = {}
 CURRENT_WEEK = [""]               # this run's ratings, saved for next week's "weeks flagged"
-SIGNER_NAME = os.environ.get("SLDP_SIGNER_NAME", "SLDP Pilot Coordination Team")
-SIGNER_TITLE = os.environ.get("SLDP_SIGNER_TITLE", "National Malaria Elimination Programme, Ghana Health Service")
+SIGNER_NAME = os.environ.get("SLDP_SIGNER_NAME", "Dr. Paul Boateng")
+SIGNER_TITLE = os.environ.get("SLDP_SIGNER_TITLE", "Deputy Programme Manager, National Malaria Elimination Programme")
+DIRECTOR = [""]                   # --director="Dr. ..." puts the Director's name in the salutation
 QUIET_DAYS, RED_DAYS = 7, 14
 DOT_TARGET, COV_TARGET, TIMELY_TARGET = 95, 80, 70
 
@@ -150,7 +152,7 @@ def build(D, Q, district, baseline=False, sample=False):
     cem_never = [v["f"]["label"] for v in never if v["f"]["cem_site"]]
     wk_end = (d_(w1) + dt.timedelta(days=6)).isoformat()
 
-    note = f"""<div style="font-size:10pt;margin:0 0 10pt"><p>Dear District Health Director,</p>
+    note = f"""<div style="font-size:10pt;margin:0 0 10pt"><p>Dear {esc(DIRECTOR[0]) if DIRECTOR[0] else "District Health Director"},</p>
 <p>This {'is the first' if baseline else 'is the weekly'} monitoring report for the single low-dose primaquine (SLDP) pilot in {esc(district)}. It shows which facilities in your district are and are not reporting, how they are performing, and the patients whose safety follow-up is due. We ask for your support in getting the facilities listed below to act this week, and for a short reply by {working_day(today, 2):%A %d %B} confirming they have been contacted.</p>
 <p style="margin-bottom:0">{esc(SIGNER_NAME)}<br/><span class="small">{esc(SIGNER_TITLE)}</span></p></div>"""
     head = f"""<div class="head"><div class="org">Ghana Health Service · National Malaria Elimination Programme (NMEP)</div>
@@ -273,6 +275,7 @@ if __name__ == "__main__":
     D = json.load(open(a[0])); Q = json.load(open(a[1])).get("rows", []) if os.path.exists(a[1]) else []
     hist_in = next((x.split("=", 1)[1] for x in sys.argv if x.startswith("--history=")), None)
     if hist_in and os.path.exists(hist_in): HISTORY.update(json.load(open(hist_in)))
+    DIRECTOR[0] = next((x.split("=", 1)[1] for x in sys.argv if x.startswith("--director=")), "")
     html = build(D, Q, a[2], baseline="--baseline" in sys.argv, sample="--sample" in sys.argv)
     B.HTML(string=html, base_url=B.HERE).write_pdf(a[3]); print("wrote", a[3])
     hist_out = next((x.split("=", 1)[1] for x in sys.argv if x.startswith("--history-out=")), None)

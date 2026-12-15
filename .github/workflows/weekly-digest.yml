@@ -3,6 +3,8 @@
 # SMTP_USER, SMTP_APP_PASSWORD and DIGEST_RECIPIENTS (see tools/send_digest.mjs and README).
 # Run it by hand from Actions > Weekly digest > Run workflow; put your own address in
 # "only_to" for a test that sends one e-mail to you alone.
+# After the pilot and facility summaries it sends each District Health Director their
+# District Monitoring Report (tools/send_district.mjs), copied to "district_cc".
 name: Weekly digest
 
 on:
@@ -20,7 +22,7 @@ on:
         default: false
 
 permissions:
-  contents: read
+  contents: write   # to save the weekly district ratings (history/district_ratings.json, aggregates only)
   actions: read
 
 jobs:
@@ -68,3 +70,31 @@ jobs:
           ONLY_TO: ${{ github.event.inputs.only_to }}
           DRY_RUN: ${{ github.event.inputs.dry_run }}
         run: node tools/send_digest.mjs dashboard.json
+      - name: Get the patient queue for the district reports (decrypted in this job only)
+        if: steps.once.outputs.skip != 'true'
+        env:
+          QUEUE_PASSWORD: ${{ secrets.QUEUE_PASSWORD }}
+        run: |
+          curl -fsSL "https://kingsley-amg.github.io/sldp-dashboard/data/queue.enc.json?ts=$(date +%s)" -o queue.enc.json
+          node tools/decrypt_queue.mjs queue.enc.json "${{ runner.temp }}/queue.json"
+      - name: Send the District Monitoring Reports
+        if: steps.once.outputs.skip != 'true'
+        env:
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_APP_PASSWORD: ${{ secrets.SMTP_APP_PASSWORD }}
+          DIGEST_RECIPIENTS: ${{ secrets.DIGEST_RECIPIENTS }}
+          ONLY_TO: ${{ github.event.inputs.only_to }}
+          DRY_RUN: ${{ github.event.inputs.dry_run }}
+        run: |
+          mkdir -p history
+          node tools/send_district.mjs dashboard.json "${{ runner.temp }}/queue.json" history/district_ratings.json
+          rm -f "${{ runner.temp }}/queue.json" queue.enc.json
+      - name: Save this week's district ratings
+        if: steps.once.outputs.skip != 'true'
+        run: |
+          [ -f history/district_ratings.json ] || exit 0
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add history/district_ratings.json
+          git diff --cached --quiet && exit 0
+          git commit -m "Weekly district ratings [skip ci]"
+          git pull --rebase -q && git push
