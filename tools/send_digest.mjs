@@ -2,8 +2,9 @@
 //
 //   node tools/send_digest.mjs <dashboard.json>
 //
-// Each e-mail has the short summary as its body and the full NMEP PDF report attached
-// (tools/report/build_report.py; needs python3 with weasyprint and matplotlib).
+// Each e-mail has the short summary as its body. The pilot e-mail attaches the Weekly Progress
+// Report (tools/report/build_progress_report.py) and the detailed NMEP report (build_report.py);
+// facility e-mails attach their facility report. Needs python3 with weasyprint and matplotlib.
 //
 // Environment (GitHub secrets, never written in the repository):
 //   SMTP_USER          Gmail address the e-mails are sent from
@@ -51,12 +52,21 @@ for (const j of jobs) {
   const s = buildSummary(D, j.codes);
   const subject = `SLDP weekly summary${j.codes.length ? ": " + labels[j.codes[0]] : " (all facilities)"}, week of ${wkLabel(s.week)}`;
   const to = only ? [only] : j.to;
-  const text = `${subject}\n\nThe full NMEP SLDP Pilot Monitoring Report is attached as a PDF. This automated weekly summary is best read as HTML. Open the dashboard: ${DASHBOARD_URL}\nCounts only: no patient names, phone numbers or IDs.`;
+  const text = `${subject}\n\n${j.codes.length ? "The facility report is attached as a PDF." : "Attached: the Weekly Progress Report (start here) and the detailed NMEP SLDP Pilot Monitoring Report."} This automated weekly summary is best read as HTML. Open the dashboard: ${DASHBOARD_URL}\nCounts only: no patient names, phone numbers or IDs.`;
   const pdf = pdfFor(j.codes);
-  const fname = `NMEP_SLDP_${j.codes.length ? "Facility_Report_" + slug(labels[j.codes[0]]) : "Pilot_Monitoring_Report"}_${D.meta.today}.pdf`;
-  if (dry) { console.log(`[dry run] ${subject} -> ${to.length} recipient(s), attachment ${fname} (${fs.statSync(pdf).size} bytes)`); continue; }
+  const fname = `NMEP_SLDP_${j.codes.length ? "Facility_Report_" + slug(labels[j.codes[0]]) : "Pilot_Monitoring_Report_detailed"}_${D.meta.today}.pdf`;
+  const attachments = [{ filename: fname, path: pdf, contentType: "application/pdf" }];
+  if (!j.codes.length) {   // the pilot e-mail leads with the Weekly Progress Report; the detailed report follows as an annex
+    const prog = path.join(tmp, "progress.pdf");
+    const args = [path.join("tools", "report", "build_progress_report.py"), process.argv[2], prog,
+                  "--ratings=history/district_ratings.json", "--replies=config/director_replies.csv", "--history=history/pilot_progress.json"];
+    if (!dry && !only) args.push("--history-out=history/pilot_progress.json");
+    execFileSync("python3", args, { stdio: "inherit" });
+    attachments.unshift({ filename: `NMEP_SLDP_Weekly_Progress_Report_${D.meta.today}.pdf`, path: prog, contentType: "application/pdf" });
+  }
+  if (dry) { console.log(`[dry run] ${subject} -> ${to.length} recipient(s), attachments ${attachments.map(x => `${x.filename} (${fs.statSync(x.path).size} bytes)`).join(", ")}`); continue; }
   await tx.sendMail({ from: `"SLDP dashboard (automated)" <${user}>`, to: to.join(", "), subject, text, html: s.html,
-                      attachments: [{ filename: fname, path: pdf, contentType: "application/pdf" }] });
+                      attachments });
   console.log(`sent: ${subject} -> ${to.length} recipient(s)`); sent++;
   if (only) break;   // test mode: one e-mail is enough
 }

@@ -93,4 +93,4 @@ jobs:
           git add history/district_ratings.json
           git diff --cached --quiet && exit 0
           git commit -m "Weekly district ratings [skip ci]"
-          git pull --rebase -q && git push
+          for i in 1 2 3; do git pull --rebase -q && git push && break; sleep 5; done

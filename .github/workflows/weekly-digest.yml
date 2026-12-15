@@ -20,7 +20,7 @@ on:
         default: false
 
 permissions:
-  contents: read
+  contents: write   # to save a few pilot-level figures each week (history/pilot_progress.json, aggregates only)
   actions: read
 
 concurrency:
@@ -72,3 +72,12 @@ jobs:
           ONLY_TO: ${{ github.event.inputs.only_to }}
           DRY_RUN: ${{ github.event.inputs.dry_run }}
         run: node tools/send_digest.mjs dashboard.json
+      - name: Save this week's pilot figures (for next week's changes)
+        if: steps.once.outputs.skip != 'true'
+        run: |
+          [ -f history/pilot_progress.json ] || exit 0
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add history/pilot_progress.json
+          git diff --cached --quiet && exit 0
+          git commit -m "Weekly pilot figures [skip ci]"
+          for i in 1 2 3; do git pull --rebase -q && git push && break; sleep 5; done
