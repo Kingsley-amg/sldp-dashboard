@@ -304,22 +304,6 @@ Report generated {gen} · data as of {esc(D['meta'].get('pulled_at') or D['meta'
 """ + table(["Facility", "Type", "Status", "Last data", "Days since", f"Forms, wk of {dshort(w1)}", f"Forms, wk of {dshort(w0)}", "Rating", "Weeks flagged"],
             st_rows, right=(4, 5, 6, 8), cls="t sm") + '<p class="small"><b>Table 2.</b> Forms counted are all Form 1, 2 and 3 submissions from the facility. Weeks flagged: consecutive weekly reports in which the facility was red or amber' + (' (this baseline report counts as week 1)' if baseline else '') + '; after 4 weeks the facility is raised with the Regional Health Directorate.</p>'
 
-    # How the district compares
-    allf = [f for f in rows(D["facilities"]) if f["code"] != "unknown"]; acts = {r["f"] for r in rows(D.get("fac_activity"))}
-    dists = sorted({f["district"] for f in allf})
-    cmp = []
-    for dn in dists:
-        F_ = [f for f in allf if f["district"] == dn]; R_ = [r for r in rows(D["reg"]) if any(r["f"] == f["code"] for f in F_)]
-        g_, p_, o_ = S(R_, "given"), S(R_, "pf"), S(R_, "dot")
-        cmp.append((dn, sum(f["code"] in acts for f in F_), len(F_), S(R_, "registered"), pct(g_, p_), pct(o_, g_)))
-    cmp.sort(key=lambda x: -(x[1] / x[2]))
-    tot = (sum(c[1] for c in cmp), sum(c[2] for c in cmp))
-    rank = [c[0] for c in cmp].index(district) + 1
-    cmp_rows = [[("<b>" + esc(c[0]) + "</b>") if c[0] == district else esc(c[0]), f"{c[1]} of {c[2]}", fp(pct(c[1], c[2]), 0), fn(c[3]), fp(c[4], 0), fp(c[5], 0)] for c in cmp]
-    s_cmp = f"""<h3>How {esc(district)} compares with the other pilot districts</h3>
-<p>{esc(district)} ranks <b>{rank} of {len(cmp)}</b> districts on the share of facilities reporting ({nrep} of {len(V)}, against {tot[0]} of {tot[1]} across the pilot).</p>
-""" + table(["District", "Facilities reporting", "Share", "Registered", "Coverage", "DOT"], cmp_rows, right=(1, 2, 3, 4, 5), cls="t sm")
-
     # Performance
     pr = [v for v in V if v["status"] != "Never reported"]
     p_rows = [[esc(v["f"]["label"]) + (' <span class="small">(CEM)</span>' if v["f"]["cem_site"] else ""), fn(v["reg"]), fn(v["giv"]), fp(v["cov"], 0), fp(v["dotp"], 0),
@@ -390,7 +374,7 @@ Report generated {gen} · data as of {esc(D['meta'].get('pulled_at') or D['meta'
     css = B.CSS.replace("FONTS/", "file://" + B.FONTS + "/").replace("DATAASOF", esc(D["meta"].get("pulled_at") or "")).replace("SCOPETEXT", f"{district} · District report")
     css = css.replace('content:"NMEP  ·  SLDP Pilot Monitoring Report"', 'content:"NMEP  ·  SLDP District Monitoring Report"')
     css = css.replace("@page:first{margin:0;@top-left{content:none}@top-right{content:none}@bottom-left{content:none}@bottom-right{content:none}}", "")
-    return f"<!DOCTYPE html><html lang='en'><head><meta charset='utf-8'><style>{css}{EXTRA_CSS}</style></head><body>{head}{samp}{note}{topbox}{kpt}{s1}{s_cmp}{enrolment_section(D, V, district, today)}{s2}{s3}{s4}{s5}{annex}</body></html>"
+    return f"<!DOCTYPE html><html lang='en'><head><meta charset='utf-8'><style>{css}{EXTRA_CSS}</style></head><body>{head}{samp}{note}{topbox}{kpt}{s1}{enrolment_section(D, V, district, today)}{s2}{s3}{s4}{s5}{annex}</body></html>"
 
 
 if __name__ == "__main__":
