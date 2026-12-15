@@ -1,0 +1,42 @@
+{
+ "weeks": {
+  "2026-12-14": {
+   "GA0301": "Red",
+   "GA0302": "Red",
+   "GA0306": "Red",
+   "GA0304": "Red",
+   "GA0305": "Red",
+   "GA0307": "Red",
+   "GA0303": "Green",
+   "GA0102": "Red",
+   "GA0103": "Red",
+   "GA0101": "Red",
+   "GA0106": "Red",
+   "GA0104": "Red",
+   "GA0107": "Red",
+   "GA0105": "Red",
+   "GA0501": "Red",
+   "GA0507": "Red",
+   "GA0503": "Red",
+   "GA0506": "Red",
+   "GA0504": "Amber",
+   "GA0505": "Green",
+   "GA0502": "Green",
+   "GA0203": "Red",
+   "GA0201": "Red",
+   "GA0204": "Red",
+   "GA0202": "Red",
+   "GA0207": "Red",
+   "GA0205": "Red",
+   "GA0206": "Amber",
+   "GA0403": "Red",
+   "GA0402": "Red",
+   "GA0404": "Red",
+   "GA0405": "Red",
+   "GA0408": "Red",
+   "GA0406": "Red",
+   "GA0407": "Red",
+   "GA0401": "Green"
+  }
+ }
+}
