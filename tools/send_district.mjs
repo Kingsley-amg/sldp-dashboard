@@ -61,7 +61,7 @@ for (const [district, r] of Object.entries(districts)) {
     `Please find attached the ${baseline ? "first (baseline)" : "weekly"} SLDP pilot monitoring report for ${district}, sent on behalf of Dr. Paul Boateng, Deputy Programme Manager, National Malaria Elimination Programme.`, "",
     "Page 1 lists the actions we ask the facilities in your district to take this week, with deadlines. Section 2 shows enrolment against the targets, and Section 6 lists the patients whose safety follow-up is due or overdue, by Patient ID (no names or phone numbers).", "",
     "This report is generated automatically every Monday from the pilot's KoboToolbox data. Please reply to this e-mail with any questions.", "",
-    "Kind regards,", "Kingsley Amegah", "Data Scientist, National Malaria Elimination Programme",
+    "Kind regards,", "Kingsley Amegah", "Data Scientist, Monitoring & Evaluation",
   ].join("\n");
   if (dry) { console.log(`[dry run] ${subject} -> to ${to.length}, cc ${only ? 0 : cc.length}, attachment ${fname} (${fs.statSync(pdf).size} bytes)`); continue; }
   await tx.sendMail({ from: `"Kingsley Amegah (NMEP SLDP Pilot)" <${user}>`, to: to.join(", "), cc: only ? undefined : cc.join(", ") || undefined,

@@ -21,7 +21,7 @@ import build_district_report as DR
 from build_report import rows, S, pct, fp, fn, d_, dlong, dshort, esc, plural, svg, table, plt, GOOD, WARN, BAD, NAVY, TEAL, GOLD, INK2
 
 PREPARED_FOR = os.environ.get("SLDP_PREPARED_FOR", "Dr. Paul Boateng, Deputy Programme Manager, National Malaria Elimination Programme")
-PREPARED_BY = os.environ.get("SLDP_PREPARED_BY", "Kingsley Amegah, Data Scientist, National Malaria Elimination Programme")
+PREPARED_BY = os.environ.get("SLDP_PREPARED_BY", "Kingsley Amegah, Data Scientist, Monitoring & Evaluation")
 HIST = {"weeks": {}}
 VISITS = [("d0", "Day 0"), ("d3", "Day 3"), ("d7", "Day 7"), ("d14", "Day 14"), ("d28", "Day 28")]
 andj = lambda L: "" if not L else L[0] if len(L) == 1 else ", ".join(L[:-1]) + " and " + L[-1]
