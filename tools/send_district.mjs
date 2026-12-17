@@ -15,7 +15,7 @@
 // Environment (GitHub secrets):
 //   SMTP_USER, SMTP_APP_PASSWORD   the Gmail account the e-mails are sent from
 //   DISTRICT_RECIPIENTS  JSON:
-//     {"districts": {"Ga East": {"name": "Dr. Maame Yaa Essel", "to": ["..."]}, ...},
+//     {"districts": {"Ga East": {"name": "Dr. Maame Yaa Essel", "to": ["..."], "cc": ["facility lead", ...]}, ...},
 //      "cc": ["kingsley@...", "boateng@..."]}
 //   ONLY_TO   optional: send one district report to this address only (test), history unchanged
 //   DRY_RUN   "true": build the reports and print who would get them, send nothing
@@ -50,6 +50,7 @@ let sent = 0; const done = [];
 for (const [district, r] of Object.entries(districts)) {
   if (!known.has(district)) { console.warn(`Unknown district "${district}" in DISTRICT_RECIPIENTS; skipped.`); continue; }
   const to = only ? [only] : (r.to || []);
+  const dcc = only ? [] : (r.cc || []);   // the district's facility leads, copied on the Director's e-mail
   if (!to.length) continue;
   const pdf = path.join(tmp, `${slug(district)}.pdf`);
   const args = [path.join("tools", "report", "build_district_report.py"), dashFile, queueFile, district, pdf, `--director=${r.name || ""}`, `--history=${histFile}`];
@@ -63,14 +64,15 @@ for (const [district, r] of Object.entries(districts)) {
     `Dear ${r.name || "District Health Director"},`, "",
     `Please find attached the ${baseline ? "first (baseline)" : "weekly"} SLDP pilot monitoring report for ${district}, sent on behalf of Dr. Paul Boateng, Deputy Programme Manager, National Malaria Elimination Programme.`, "",
     "Page 1 lists the actions we ask the facilities in your district to take this week, with deadlines. Section 2 shows enrolment against the targets, and Section 6 lists the patients whose safety follow-up is due or overdue, by Patient ID (no names or phone numbers).", "",
+    ...(dcc.length ? ["Facility leads copied on this e-mail: please act on the items listed for your facility, and enter any missing forms in Kobo by the dates given.", ""] : []),
     "This report is generated automatically every Monday from the pilot's KoboToolbox data. Please reply to this e-mail with any questions.", "",
     "Kind regards,", "Kingsley Amegah", "Data Scientist, Monitoring & Evaluation",
   ].join("\n");
-  if (dry) { console.log(`[dry run] ${subject} -> to ${to.length}, attachment ${fname} (${fs.statSync(pdf).size} bytes)`); done.push({ district, name: r.name || "", to, fname, pdf }); continue; }
-  await tx.sendMail({ from: `"Kingsley Amegah (NMEP SLDP Pilot)" <${user}>`, to: to.join(", "),
+  if (dry) { console.log(`[dry run] ${subject} -> to ${to.length}, cc ${dcc.length}, attachment ${fname} (${fs.statSync(pdf).size} bytes)`); done.push({ district, name: r.name || "", to, dcc, fname, pdf }); continue; }
+  await tx.sendMail({ from: `"Kingsley Amegah (NMEP SLDP Pilot)" <${user}>`, to: to.join(", "), cc: dcc.length ? dcc.join(", ") : undefined,
                       replyTo: [...new Set([user, ...(only ? [] : cc)])].join(", "), subject, text, attachments: [{ filename: fname, path: pdf, contentType: "application/pdf" }] });
-  console.log(`sent: ${subject} -> ${to.length} recipient(s)`); sent++;
-  done.push({ district, name: r.name || "", to, fname, pdf });
+  console.log(`sent: ${subject} -> ${to.length} recipient(s), cc ${dcc.length} facility lead(s)`); sent++;
+  done.push({ district, name: r.name || "", to, dcc, fname, pdf });
   if (only) break;   // test mode: one district report is enough
 }
 // One combined e-mail to the programme leads: the Weekly Progress Report first, then every
@@ -84,7 +86,7 @@ if (done.length && cc.length && !only) {
   const sm = buildSummary(D, []);
   const subject = `SLDP Pilot: Weekly Progress Report and District Monitoring Reports, ${baseline ? "baseline" : "week of " + wk}`;
   const lines = [`Attached: the Weekly Progress Report (start here) and the ${done.length} District Monitoring Reports sent to the District Health Directors this morning.`, "",
-    ...done.map(d => `- ${d.district}: sent to ${d.name || "the Director"} (${d.to.join(", ")})`), "",
+    ...done.map(d => `- ${d.district}: sent to ${d.name || "the Director"} (${d.to.join(", ")})${d.dcc.length ? `, with ${d.dcc.length} facility lead${d.dcc.length > 1 ? "s" : ""} in copy` : ""}`), "",
     "Directors' replies come to both of you (Reply-To). When one arrives, add a line to config/director_replies.csv so it shows in the Weekly Progress Report.",
     `Dashboard: ${DASHBOARD_URL}`, "", "Kingsley Amegah", "Data Scientist, Monitoring & Evaluation"];
   const esc = t => t.replace(/&/g, "&amp;").replace(/</g, "&lt;");
