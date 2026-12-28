@@ -23,6 +23,18 @@
    "ltfu": 14,
    "reporting": 17,
    "hb_pairs": 19
+  },
+  "2026-12-28": {
+   "enrolled": 97,
+   "dq": 135,
+   "dq_crit": 2,
+   "timely": 66.80497925311204,
+   "d0t": 19.587628865979383,
+   "no_d0": 78,
+   "overdue": 39,
+   "ltfu": 37,
+   "reporting": 17,
+   "hb_pairs": 26
   }
  }
 }
