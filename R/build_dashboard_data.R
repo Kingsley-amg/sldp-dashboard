@@ -95,7 +95,7 @@ fu_time <- vs |> filter(done, !is.na(days_late_done)) |>
 overdue_age <- vs |> filter(status %in% c("Overdue", "Missed")) |>
   count(f, visit, age = chr(cut(days_overdue, c(-Inf, 3, 7, 14, Inf), labels = c("1-3 days", "4-7 days", "8-14 days", "Over 14 days"))), name = "n")
 calls <- visits |> filter(phone, visit != "unscheduled") |> mutate(f = known_fac(facility), w = wk(visit_date)) |>
-  count(f, w, visit, result = if_else(h_success %in% "yes", "Reached", coalesce(lbl("cem", "callfail", h_fail_reason), "Not reached")), name = "n")
+  count(f, w, visit, result = if_else(h_success %in% "yes" | (visit == "d3" & done), "Reached", coalesce(lbl("cem", "callfail", h_fail_reason), "Not reached")), name = "n")
 attempts_needed <- visits |> filter(phone, visit %in% c("d7", "d14", "d28")) |> group_by(patient_id, visit) |>
   summarise(f = known_fac(first(facility)), reached = any(done), tries = n(), .groups = "drop") |>
   count(f, visit, tries = pmin(tries, 4), reached, name = "n")
@@ -109,6 +109,12 @@ exits_cube <- cohort |> left_join(ltfu_flag, by = "patient_id") |>
 consent_cube <- reg |> filter(cem_in) |> left_join(d0v |> select(patient_id, consent_d0), by = "patient_id") |>
   count(f = known_fac(facility), consent = recode(coalesce(consent_d0, "none"), yes = "Consented", no = "Declined at Day 0", none = "No Day 0 form yet"), name = "n")
 
+# Day 3 by phone or in person (Form 2 from 2026123001), and whether a phone Day 3 was followed by a blood test
+d3mode <- visits |> filter(visit == "d3", done) |> group_by(patient_id) |>
+  summarise(f = known_fac(first(facility)), w = wk(min(visit_date)), phone = any(d3_phone), hb = any(!is.na(g_hb)),
+            warn = any(d3_phone & (g_dark_urine %in% "yes" | g_pallor %in% "yes" | g_fatigue %in% "yes" | g_jaundice %in% "yes" | g_palpitations %in% "yes")),
+            .groups = "drop") |>
+  count(f, w, how = if_else(phone, "By phone", "In person"), hb, warn, name = "n")
 # Day 3 repeat parasite test (treatment response)
 d3par <- visits |> filter(visit == "d3", done, g_repeat_test %in% "yes") |>
   mutate(f = known_fac(facility), w = wk(visit_date), pos = g_rdt %in% "pf_pos" | g_species %in% c("pf", "mixed")) |>
@@ -207,7 +213,7 @@ completeness <- bind_rows(fld(reg, "Form 1", c(weight = "Weight", phone = "Phone
                           fld(reg |> filter(sldp_given), "Form 1", c(pq_date = "Primaquine date and time", pq_dose = "Primaquine dose")),
                           fld(reg |> filter(cem_in, !alt_contact_any %in% "no"), "Form 1", c(alt_contact_phone = "Alternative contact phone")),   # "no alternative contact" is not missing
                           fld(visits |> filter(visit == "d0", done), "Form 2", c(f_hb = "Day 0 Hb", g6pd_status = "G6PD status")),
-                          fld(visits |> filter(visit == "d3", done), "Form 2", c(g_hb = "Day 3 Hb")))
+                          fld(visits |> filter(visit == "d3", done, !d3_phone), "Form 2", c(g_hb = "Day 3 Hb (in-person visits)")))
 versions <- bind_rows(reg |> count(form = "Form 1", version = `__version__`), visits |> count(form = "Form 2", version = `__version__`),
                       adr |> count(form = "Form 3", version = `__version__`))
 
@@ -242,8 +248,22 @@ q_ltfu <- visit_status |> filter(n_missed >= LTFU_MISSED, is.na(exit_status)) |>
             alt_name = alt_contact_name, alt_phone = alt_contact_phone, caregiver = if_else(!is.na(caregiver_name) & caregiver_name != "", paste0(caregiver_name, if_else(!is.na(caregiver_relation), paste0(" (", caregiver_relation, ")"), "")), NA_character_), facility = facility_lbl, district = district_lbl,
             visit = "Confirm and record the disposition in Form 2", mode = "Telephone", due = NA_character_, window_end = NA_character_, days_overdue = NA_real_,
             attempts = NA_integer_, last_attempt = NA_character_, next_attempt = NA_character_, missed = n_missed, flags = paste0(n_missed, " missed contacts; "))
-q_order <- c("Overdue", "Due now", "Open adverse event", "No Day 0 CEM form", "Meets LTFU definition", "Upcoming (7 days)")
-queue <- bind_rows(q_vis, q_ev, q_d0 |> filter(!patient_id %in% q_vis$patient_id[q_vis$visit == "Day 0"]), q_ltfu) |>
+# Day 3 done by phone, no Hb yet: ask the patient in for the blood test (ideally by Day 5; listed until Day 7)
+q_d3lab <- visits |> filter(visit == "d3", done) |> group_by(patient_id) |>
+  filter(any(d3_phone), all(is.na(g_hb))) |>
+  summarise(call_date = suppressWarnings(max(visit_date[d3_phone])), lab_date = suppressWarnings(max(to_date(g_lab_date), na.rm = TRUE)),
+            warn = any(d3_phone & (g_dark_urine %in% "yes" | g_pallor %in% "yes" | g_fatigue %in% "yes" | g_jaundice %in% "yes" | g_palpitations %in% "yes")),
+            .groups = "drop") |>
+  inner_join(cohort |> select(patient_id, day0, first_name, last_name, phone_final, alt_contact_name, alt_contact_phone, caregiver_name, caregiver_relation,
+                              facility_lbl, district_lbl, exit_status), by = "patient_id") |>
+  filter(is.na(exit_status), !is.na(day0), TODAY <= day0 + 7) |>   # kept to Day 7; after Day 5 the sample is marked late
+  transmute(category = "Day 3 blood test needed", patient_id, name = trimws(paste(coalesce(first_name, ""), coalesce(last_name, ""))), phone = phone_final,
+            alt_name = alt_contact_name, alt_phone = alt_contact_phone, caregiver = if_else(!is.na(caregiver_name) & caregiver_name != "", paste0(caregiver_name, if_else(!is.na(caregiver_relation), paste0(" (", caregiver_relation, ")"), "")), NA_character_), facility = facility_lbl, district = district_lbl,
+            visit = "Day 3 blood sample (Hb) after the phone call", mode = "In person", due = format(if_else(is.finite(lab_date), lab_date, call_date)),
+            window_end = format(day0 + 5), days_overdue = NA_real_, attempts = NA_integer_, last_attempt = format(call_date), next_attempt = NA_character_,
+            missed = NA_integer_, flags = paste0(if_else(warn, "Warning sign reported on the Day 3 call; ", ""), if_else(TODAY > day0 + 5, "Late: past Day 5; ", "")))
+q_order <- c("Overdue", "Due now", "Day 3 blood test needed", "Open adverse event", "No Day 0 CEM form", "Meets LTFU definition", "Upcoming (7 days)")
+queue <- bind_rows(q_vis, q_d3lab, q_ev, q_d0 |> filter(!patient_id %in% q_vis$patient_id[q_vis$visit == "Day 0"]), q_ltfu) |>
   mutate(flags = sub("; $", "", flags), name = na_if(name, "")) |>
   arrange(match(sub(" \\(call back\\)", "", category), q_order), desc(days_overdue), due)
 dir.create(dirname(QUEUE_JSON), recursive = TRUE, showWarnings = FALSE)
@@ -266,7 +286,7 @@ out <- list(
   facilities = cols(facilities),
   reg = cols(reg_cube), not_elig = cols(not_elig), refusal = cols(refusal), dot_reason = cols(dot_reason), not_disp = cols(not_disp), tests = cols(tests), act = cols(act_cube),
   dose_basis = cols(dose_basis), dose_band = cols(dose_band), mgkg_hist = cols(mgkg_hist), enrol_day = cols(enrol_day),
-  fu = cols(fu_cube), workload = cols(workload), d3par = cols(d3par), d28 = cols(d28_cube), d0lag = cols(d0lag), haem = cols(haem_cube), fu_time = cols(fu_time), overdue_age = cols(overdue_age), calls = cols(calls), attempts = cols(attempts_needed),
+  fu = cols(fu_cube), workload = cols(workload), d3par = cols(d3par), d3mode = cols(d3mode), d28 = cols(d28_cube), d0lag = cols(d0lag), haem = cols(haem_cube), fu_time = cols(fu_time), overdue_age = cols(overdue_age), calls = cols(calls), attempts = cols(attempts_needed),
   contacts_week = cols(contacts_week), exits = cols(exits_cube), consent = cols(consent_cube),
   ev = cols(ev_cube), ev_signs = cols(ev_signs), ev_crit = cols(ev_crit), ev_timely = cols(ev_timely), ev_onset = cols(ev_onset), ev_open = cols(ev_open),
   spont = cols(spont), exposure = cols(exposure_cube), safety = cols(safety_cube), hb_hist = cols(hb_hist), hb_grades = cols(hb_grades), symptoms = cols(symptoms),

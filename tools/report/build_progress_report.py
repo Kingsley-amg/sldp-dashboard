@@ -400,7 +400,7 @@ Report generated {gen} · data as of {esc(m.get('pulled_at') or m.get('generated
     s8 = ('<h2><span class="num">8</span>Workload for the coming week</h2>'
           + f"<p>{fn(wl_tot)} follow-up contacts fall due between {dlong(m['today'])} and {dlong(wend.isoformat())}, and {fn(od_tot)} earlier contacts are past their due date and still not done (overdue or missed), at {len(wk)} {plural(len(wk), 'facility', 'facilities')} in all.</p>"
           + (table(["Facility"] + [l for _, l in VISITS] + ["Due this week", "Past due, not done", "Total"], wl_rows, right=(1, 2, 3, 4, 5, 6, 7, 8), cls="t sm") if wl_rows else "")
-          + lay("This is the list each CEM focal person should plan the week around. Day 3 is an in-person visit with a blood test; Day 7, 14 and 28 are phone calls. "
+          + lay("This is the list each CEM focal person should plan the week around. Day 3 is an in-person visit with a blood test; if the patient cannot come it can be done by phone, and the patient is then asked in for the blood test. Day 7, 14 and 28 are phone calls. "
                 "Facilities at the top of the table need the most staff time this week. If one person is doing all of it, contacts will slip into the overdue list by next Monday."))
 
     # ================= 9 districts and escalation

@@ -262,12 +262,12 @@ tr.click:hover td{background:var(--callout)}
 
 <!-- ============ FOLLOW-UP ============ -->
 <section class="tab" id="t-followup">
-  <p class="intro">Whether CEM participants are seen on schedule: Day 0 and Day 3 in person, Day 7, 14 and 28 by telephone. Each visit has a grace window (Day 0: 1 day, Day 3: 2, Day 7: 3, Day 14: 3, Day 28: 5). A visit still pending when the next one falls due counts as missed; 2 missed scheduled contacts meet the protocol definition of lost to follow-up. Period filter: week of Day 0.</p>
+  <p class="intro">Whether CEM participants are seen on schedule: Day 0 in person; Day 3 in person or, when the patient cannot come, by telephone (then asked in for the blood test); Day 7, 14 and 28 by telephone. Each visit has a grace window (Day 0: 1 day, Day 3: 2, Day 7: 3, Day 14: 3, Day 28: 5). A visit still pending when the next one falls due counts as missed; 2 missed scheduled contacts meet the protocol definition of lost to follow-up. Period filter: week of Day 0.</p>
   <div class="kpis" id="kpiFollow"></div>
   <div class="grid">
     <div class="card c7"><h3>Status of every scheduled contact</h3><p class="note">CEM participants who consented, by visit</p><div class="chart" id="chFollow"></div></div>
     <div class="card c5"><h3>Participant status</h3><p class="note">Completed, in follow-up, exited, or meeting the loss-to-follow-up definition</p><div class="chart" id="chExits"></div></div>
-    <div class="card c6"><h3>Telephone call outcomes</h3><p class="note">Every call attempt for Day 7, 14 and 28, by week of the call</p><div class="chart" id="chCalls"></div></div>
+    <div class="card c6"><h3>Telephone call outcomes</h3><p class="note">Every call attempt for Day 7, 14 and 28 and every Day 3 done by phone, by week of the call</p><div class="chart" id="chCalls"></div></div>
     <div class="card c6"><h3>Calls needed to reach the participant</h3><p class="note">Per participant and visit<span class="tag">Period filter does not apply</span></p><div class="chart" id="chAttempts"></div></div>
     <div class="card c6"><h3>Timeliness of completed contacts</h3><p class="note">Completed within the grace window, late or early<span class="tag">Period filter does not apply</span></p><div class="chart" id="chTiming"></div></div>
     <div class="card c6"><h3>How long pending contacts have waited</h3><p class="note">Days past the end of the grace window (overdue and missed)<span class="tag">Period filter does not apply</span></p><div class="chart" id="chOverdue"></div></div>
@@ -904,6 +904,9 @@ function renderFollowup() {
     { k: "Participants (consented)", v: fmtN(cohort), d: `${fmtN(sum(cs.filter(r => r.consent === "Declined at Day 0")))} declined CEM at Day 0 · ${fmtN(sum(cs.filter(r => r.consent === "No Day 0 form yet")))} without a Day 0 form` },
     { k: "Contacts completed", v: fmtP(pct(done, sum(due))), d: `${fmtN(done)} of ${fmtN(sum(due))} due`, raw: pct(done, sum(due)), t: [90, 75] },
     { k: "Day 3 visit done", v: fmtP(pct(sum(due.filter(r => r.visit === "d3" && r.status === "Completed")), sum(due.filter(r => r.visit === "d3")))), raw: pct(sum(due.filter(r => r.visit === "d3" && r.status === "Completed")), sum(due.filter(r => r.visit === "d3"))), t: [90, 75] },
+    (() => { const dm = F("d3mode", false), ph = dm.filter(r => r.how === "By phone"), nP = sum(ph), nHb = sum(ph.filter(r => r.hb)), nW = sum(ph.filter(r => r.warn));
+      return { k: "Day 3 done by phone", v: fmtN(nP), d: nP ? `${fmtN(nHb)} of them gave a blood sample afterwards${nW ? ` · ${fmtN(nW)} reported a warning sign` : ""}` : "every Day 3 so far was in person",
+               alarm: nP ? nHb < nP : null, alarmText: "Ask phone patients in for the Day 3 blood test", okText: "All gave a blood sample" }; })(),
     { k: "Telephone contacts done", v: fmtP(pct(sum(phoneDue.filter(r => r.status === "Completed")), sum(phoneDue))), d: "Day 7, 14 and 28", raw: pct(sum(phoneDue.filter(r => r.status === "Completed")), sum(phoneDue)), t: [90, 75] },
     { k: "Completed on time", v: fmtP(pct(ontime, sum(tm))), d: "within the grace window", raw: pct(ontime, sum(tm)), t: [85, 70] },
     { k: "Completed Day 28", v: fmtN(sum(ex.filter(r => r.status === "Completed Day 28"))), d: `${fmtN(sum(ex.filter(r => r.status === "In follow-up")))} still in follow-up` },
@@ -1147,7 +1150,7 @@ async function downloadData(pw, version) {
     try { const enc = await downloadData(pw, which); err.style.color = "var(--good)"; err.textContent = `Downloaded ${enc.name} (built ${String(enc.made || "").slice(0, 16).replace("T", " ")} GMT).`; }
     catch (x) { err.style.color = ""; err.textContent = x.message; } });
 })();
-const QCAT = ["Overdue", "Due now", "Open adverse event", "No Day 0 CEM form", "Meets LTFU definition", "Upcoming (7 days)"];
+const QCAT = ["Overdue", "Due now", "Day 3 blood test needed", "Open adverse event", "No Day 0 CEM form", "Meets LTFU definition", "Upcoming (7 days)"];
 const qBase = c => c.replace(" (call back)", "");
 function queueRows() {
   const sel = selectedFacilities(), labs = new Set(FAC().filter(f => sel.has(f.code)).map(f => f.label)), v = $("qVisit").value, s = $("qSearch").value.trim().toLowerCase();
@@ -1173,7 +1176,7 @@ function renderQueue() {
   const t = el("table"), hr = el("tr"); cols.forEach(([l]) => hr.appendChild(el("th", { class: ["Days overdue", "Failed calls"].includes(l) ? "n" : "" }, l)));
   const th = el("thead"); th.appendChild(hr); t.appendChild(th); const tb = el("tbody");
   show.forEach(r => { const tr = el("tr"); cols.forEach(([l, f]) => { const td = el("td", { class: ["Days overdue", "Failed calls"].includes(l) ? "n" : "" }); const v = f(r);
-      if (l === "Category") { const cls = qBase(r.category) === "Overdue" ? "b" : ["Due now", "Open adverse event", "Meets LTFU definition", "No Day 0 CEM form"].includes(qBase(r.category)) ? "w" : "g"; td.appendChild(el("span", { class: "chip " + cls }, v)); }
+      if (l === "Category") { const cls = qBase(r.category) === "Overdue" ? "b" : ["Due now", "Day 3 blood test needed", "Open adverse event", "Meets LTFU definition", "No Day 0 CEM form"].includes(qBase(r.category)) ? "w" : "g"; td.appendChild(el("span", { class: "chip " + cls }, v)); }
       else if (v instanceof Node) td.appendChild(v); else td.textContent = v; tr.appendChild(td); }); tb.appendChild(tr); });
   t.appendChild(tb); host.replaceChildren(t);
   $("qCsv").onclick = () => { const head = ["category", "patient_id", "name", "phone", "alt_name", "alt_phone", "caregiver", "facility", "district", "visit", "mode", "due", "window_end", "days_overdue", "attempts", "last_attempt", "next_attempt", "flags"];

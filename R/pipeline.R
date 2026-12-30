@@ -46,7 +46,7 @@ ENROL_TOTAL       <- 1500
 VISIT_SCHEDULE <- tibble::tribble(
   ~visit, ~offset, ~grace, ~mode,        ~label,
   "d0",   0,       1,      "In person",  "Day 0",
-  "d3",   3,       2,      "In person",  "Day 3",
+  "d3",   3,       2,      "In person or phone", "Day 3",
   "d7",   7,       3,      "Telephone",  "Day 7",
   "d14",  14,      3,      "Telephone",  "Day 14",
   "d28",  28,      5,      "Telephone",  "Day 28")
@@ -263,7 +263,9 @@ visits_raw <- to_table(raw$cem) |>
                 "f_hb_avail", "g_preg_found", "h_preg_found", "u_preg_found", "u_d0_hb", paste0("h_", sym), "h_hospitalised",
                 "h_new_meds", "h_ae", "h_referred", "h_status", "h_d28_outcome", "u_reason", paste0("u_", sym), "u_hb", "u_hb_change",
                 "u_hospitalised", "u_ae", "u_referred", "u_status", "status_now", "m_status", "m_date", "ae_flag", "ae_any", "completed",
-                "review_ok", "f_status_date", "g_status_date", "h_status_date", "u_status_date"))
+                "review_ok", "f_status_date", "g_status_date", "h_status_date", "u_status_date",
+                # Day 3 by phone (Form 2 from 2026123001); blank in earlier submissions
+                "g_phone", "g_lab_only", "g_lab_asked", "g_lab_date"))
 n_test["form2"] <- sum(visits_raw$patient_id %in% test_ids | is_test(visits_raw$interviewer))
 visits <- visits_raw |>
   { \(d) if (DROP_TEST) filter(d, !patient_id %in% test_ids, !is_test(interviewer)) else d }() |>
@@ -271,7 +273,10 @@ visits <- visits_raw |>
          visit_date = to_date(visit_date), day0_date = to_date(day0_date), m_date = to_date(m_date), h_next_attempt = coalesce(to_date(h_next_attempt), to_date(g_next_attempt)),
          status_date = coalesce(to_date(f_status_date), to_date(g_status_date), to_date(h_status_date), to_date(u_status_date)),
          across(c(f_hb, g_hb, d0_hb, hb_change, u_hb, u_hb_change, days_since_day0, f_temp, f_lab_grade, h_attempt), to_num),
-         done = yes(completed), phone = visit %in% c("d7", "d14", "d28") | (visit == "unscheduled" & mode %in% "phone"),
+         done = yes(completed),
+         d3_phone = visit == "d3" & g_phone %in% "yes",      # Day 3 done by phone
+         lab_only = visit == "d3" & g_lab_only %in% "yes",   # blood-sample visit after a Day 3 phone call (adds to it)
+         phone = visit %in% c("d7", "d14", "d28") | (visit == "unscheduled" & mode %in% "phone") | d3_phone,
          facility = coalesce(facility, "unknown")) |>
   left_join(fac_map |> select(facility, facility_lbl), by = "facility")
 
@@ -318,9 +323,11 @@ cem_events <- summarise_events(if (nrow(cem_records)) cem_records |>
 add_issue(visits |> filter(!patient_id %in% reg$patient_id), "Form 2", "CEM contact for a Patient ID not in Form 1", "Critical")
 add_issue(visits |> filter(visit_date > TODAY), "Form 2", "Visit date in the future", "Major")
 add_issue(visits |> filter(timing_off %in% "yes", visit != "unscheduled"), "Form 2", "Visit recorded outside its scheduled window", "Minor")
-add_issue(visits |> filter(done, visit != "unscheduled") |> group_by(patient_id, visit) |> filter(n() > 1) |> ungroup(), "Form 2", "Same scheduled visit completed more than once", "Major")
+add_issue(visits |> filter(done, visit != "unscheduled", !lab_only) |> group_by(patient_id, visit) |> filter(n() > 1) |> ungroup(), "Form 2", "Same scheduled visit completed more than once", "Major")
 add_issue(visits |> filter(visit == "d0", done, is.na(f_hb)), "Form 2", "Day 0 visit without Hb", "Major")
-add_issue(visits |> filter(visit == "d3", done, is.na(g_hb)), "Form 2", "Day 3 visit without Hb", "Major")
+add_issue(visits |> filter(visit == "d3", done, !d3_phone, is.na(g_hb)), "Form 2", "Day 3 visit without Hb", "Major")
+# A Day 3 done by phone with no blood test is not a record error: it is followed up in the Patient queue ("Day 3 blood test needed")
+# and counted on the Follow-up tab, so it is not logged as a data-quality issue.
 add_issue(visits |> filter(!is.na(day0_manual)), "Form 2", "Day 0 date entered by hand (patient not found on device)", "Minor")
 if (nrow(cem_events)) {
   add_issue(cem_events |> filter(serious, !on_time), "Form 2", "Serious event: focal person informed later than 7 days after onset", "Critical")
