@@ -327,7 +327,9 @@ add_issue(visits |> filter(visit_date > TODAY), "Form 2", "Visit date in the fut
 add_issue(visits |> filter(timing_off %in% "yes", visit != "unscheduled"), "Form 2", "Visit recorded outside its scheduled window", "Minor")
 add_issue(visits |> filter(done, visit != "unscheduled", !lab_only) |> group_by(patient_id, visit) |> filter(n() > 1) |> ungroup(), "Form 2", "Same scheduled visit completed more than once", "Major")
 add_issue(visits |> filter(visit == "d0", done, is.na(f_hb)), "Form 2", "Day 0 visit without Hb", "Major")
-add_issue(visits |> filter(visit == "d3", done, !d3_phone, is.na(g_hb)), "Form 2", "Day 3 visit without Hb", "Major")
+add_issue(visits |> filter(visit == "d3", done, !d3_phone, !lab_only, is.na(g_hb)), "Form 2", "Day 3 visit without Hb", "Major")
+# a blood-sample-only Day 3 must follow a Day 3 phone call (A3b can now be answered before the call shows on the device)
+add_issue(visits |> group_by(patient_id) |> filter(any(lab_only), !any(d3_phone & done)) |> ungroup() |> filter(lab_only), "Form 2", "Day 3 blood sample recorded but no Day 3 phone call found", "Minor")
 # A Day 3 done by phone with no blood test is not a record error: it is followed up in the Patient queue ("Day 3 blood test needed")
 # and counted on the Follow-up tab, so it is not logged as a data-quality issue.
 add_issue(visits |> filter(!is.na(day0_manual)), "Form 2", "Day 0 date entered by hand (patient not found on device)", "Minor")

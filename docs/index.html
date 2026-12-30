@@ -904,8 +904,8 @@ function renderFollowup() {
     { k: "Participants (consented)", v: fmtN(cohort), d: `${fmtN(sum(cs.filter(r => r.consent === "Declined at Day 0")))} declined CEM at Day 0 · ${fmtN(sum(cs.filter(r => r.consent === "No Day 0 form yet")))} without a Day 0 form` },
     { k: "Contacts completed", v: fmtP(pct(done, sum(due))), d: `${fmtN(done)} of ${fmtN(sum(due))} due`, raw: pct(done, sum(due)), t: [90, 75] },
     { k: "Day 3 visit done", v: fmtP(pct(sum(due.filter(r => r.visit === "d3" && r.status === "Completed")), sum(due.filter(r => r.visit === "d3")))), raw: pct(sum(due.filter(r => r.visit === "d3" && r.status === "Completed")), sum(due.filter(r => r.visit === "d3"))), t: [90, 75] },
-    (() => { const dm = F("d3mode", false), ph = dm.filter(r => r.how === "By phone"), nP = sum(ph), nHb = sum(ph.filter(r => r.hb)), nW = sum(ph.filter(r => r.warn));
-      return { k: "Day 3 done by phone", v: fmtN(nP), d: nP ? `${fmtN(nHb)} of them gave a blood sample afterwards${nW ? ` · ${fmtN(nW)} reported a warning sign` : ""}` : "every Day 3 so far was in person",
+    (() => { const dm = F("d3mode", false), ph = dm.filter(r => r.how === "By phone"), nP = sum(ph), nHb = sum(ph.filter(r => r.hb)), nD = sum(ph.filter(r => r.declined)), nW = sum(ph.filter(r => r.warn));
+      return { k: "Day 3 done by phone", v: fmtN(nP), d: nP ? `${fmtN(nHb)} of them gave a blood sample afterwards${nD ? ` · ${fmtN(nD)} declined the blood test` : ""}${nW ? ` · ${fmtN(nW)} reported a warning sign` : ""}` : "every Day 3 so far was in person",
                alarm: nP ? nHb < nP : null, alarmText: "Ask phone patients in for the Day 3 blood test", okText: "All gave a blood sample" }; })(),
     { k: "Telephone contacts done", v: fmtP(pct(sum(phoneDue.filter(r => r.status === "Completed")), sum(phoneDue))), d: "Day 7, 14 and 28", raw: pct(sum(phoneDue.filter(r => r.status === "Completed")), sum(phoneDue)), t: [90, 75] },
     { k: "Completed on time", v: fmtP(pct(ontime, sum(tm))), d: "within the grace window", raw: pct(ontime, sum(tm)), t: [85, 70] },

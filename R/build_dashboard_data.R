@@ -112,9 +112,10 @@ consent_cube <- reg |> filter(cem_in) |> left_join(d0v |> select(patient_id, con
 # Day 3 by phone or in person (Form 2 from 2026123001), and whether a phone Day 3 was followed by a blood test
 d3mode <- visits |> filter(visit == "d3", done) |> group_by(patient_id) |>
   summarise(f = known_fac(first(facility)), w = wk(min(visit_date)), phone = any(d3_phone), hb = any(!is.na(g_hb)),
+            declined = any(d3_phone & g_lab_asked %in% "declined") & !any(!is.na(g_hb)),
             warn = any(d3_phone & (g_dark_urine %in% "yes" | g_pallor %in% "yes" | g_fatigue %in% "yes" | g_jaundice %in% "yes" | g_palpitations %in% "yes")),
             .groups = "drop") |>
-  count(f, w, how = if_else(phone, "By phone", "In person"), hb, warn, name = "n")
+  count(f, w, how = if_else(phone, "By phone", "In person"), hb, declined, warn, name = "n")
 # Day 3 repeat parasite test (treatment response)
 d3par <- visits |> filter(visit == "d3", done, g_repeat_test %in% "yes") |>
   mutate(f = known_fac(facility), w = wk(visit_date), pos = g_rdt %in% "pf_pos" | g_species %in% c("pf", "mixed")) |>
@@ -253,7 +254,10 @@ q_d3lab <- visits |> filter(visit == "d3", done) |> group_by(patient_id) |>
   filter(any(d3_phone), all(is.na(g_hb))) |>
   summarise(call_date = suppressWarnings(max(visit_date[d3_phone])), lab_date = suppressWarnings(max(to_date(g_lab_date), na.rm = TRUE)),
             warn = any(d3_phone & (g_dark_urine %in% "yes" | g_pallor %in% "yes" | g_fatigue %in% "yes" | g_jaundice %in% "yes" | g_palpitations %in% "yes")),
+            # the latest Day 3 call says whether the patient declined the blood test (G27, Form 2 from 2026123004)
+            declined = last(g_lab_asked[d3_phone], order_by = visit_date[d3_phone]) %in% "declined",
             .groups = "drop") |>
+  filter(!declined | warn) |>   # a patient who declined leaves the list, unless a warning sign was reported
   inner_join(cohort |> select(patient_id, day0, first_name, last_name, phone_final, alt_contact_name, alt_contact_phone, caregiver_name, caregiver_relation,
                               facility_lbl, district_lbl, exit_status), by = "patient_id") |>
   filter(is.na(exit_status), !is.na(day0), TODAY <= day0 + 7) |>   # kept to Day 7; after Day 5 the sample is marked late
@@ -261,7 +265,7 @@ q_d3lab <- visits |> filter(visit == "d3", done) |> group_by(patient_id) |>
             alt_name = alt_contact_name, alt_phone = alt_contact_phone, caregiver = if_else(!is.na(caregiver_name) & caregiver_name != "", paste0(caregiver_name, if_else(!is.na(caregiver_relation), paste0(" (", caregiver_relation, ")"), "")), NA_character_), facility = facility_lbl, district = district_lbl,
             visit = "Day 3 blood sample (Hb) after the phone call", mode = "In person", due = format(if_else(is.finite(lab_date), lab_date, call_date)),
             window_end = format(day0 + 5), days_overdue = NA_real_, attempts = NA_integer_, last_attempt = format(call_date), next_attempt = NA_character_,
-            missed = NA_integer_, flags = paste0(if_else(warn, "Warning sign reported on the Day 3 call; ", ""), if_else(TODAY > day0 + 5, "Late: past Day 5; ", "")))
+            missed = NA_integer_, flags = paste0(if_else(warn, "Warning sign reported on the Day 3 call; ", ""), if_else(declined, "Declined the blood test on the call; ", ""), if_else(TODAY > day0 + 5, "Late: past Day 5; ", "")))
 q_order <- c("Overdue", "Due now", "Day 3 blood test needed", "Open adverse event", "No Day 0 CEM form", "Meets LTFU definition", "Upcoming (7 days)")
 queue <- bind_rows(q_vis, q_d3lab, q_ev, q_d0 |> filter(!patient_id %in% q_vis$patient_id[q_vis$visit == "Day 0"]), q_ltfu) |>
   mutate(flags = sub("; $", "", flags), name = na_if(name, "")) |>
