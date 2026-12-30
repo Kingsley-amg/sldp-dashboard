@@ -265,7 +265,7 @@ visits_raw <- to_table(raw$cem) |>
                 "u_hospitalised", "u_ae", "u_referred", "u_status", "status_now", "m_status", "m_date", "ae_flag", "ae_any", "completed",
                 "review_ok", "f_status_date", "g_status_date", "h_status_date", "u_status_date",
                 # Day 3 by phone (Form 2 from 2026123001); blank in earlier submissions
-                "g_phone", "g_lab_only", "g_lab_asked", "g_lab_date"))
+                "g_phone", "g_lab_only", "g_lab_asked", "g_lab_date", "g_d3_how"))
 n_test["form2"] <- sum(visits_raw$patient_id %in% test_ids | is_test(visits_raw$interviewer))
 visits <- visits_raw |>
   { \(d) if (DROP_TEST) filter(d, !patient_id %in% test_ids, !is_test(interviewer)) else d }() |>
@@ -274,6 +274,8 @@ visits <- visits_raw |>
          status_date = coalesce(to_date(f_status_date), to_date(g_status_date), to_date(h_status_date), to_date(u_status_date)),
          across(c(f_hb, g_hb, d0_hb, hb_change, u_hb, u_hb_change, days_since_day0, f_temp, f_lab_grade, h_attempt), to_num),
          done = yes(completed),
+         # Form 2 from 2026123002 asks how Day 3 was done in one question (A3a) and no longer asks A4 (mode) on Day 3
+         mode = if_else(visit == "d3" & g_d3_how %in% c("facility", "home", "phone"), g_d3_how, mode),
          d3_phone = visit == "d3" & g_phone %in% "yes",      # Day 3 done by phone
          lab_only = visit == "d3" & g_lab_only %in% "yes",   # blood-sample visit after a Day 3 phone call (adds to it)
          phone = visit %in% c("d7", "d14", "d28") | (visit == "unscheduled" & mode %in% "phone") | d3_phone,
